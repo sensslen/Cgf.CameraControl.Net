@@ -40,8 +40,10 @@
       <TextBlock Text="{Binding [about.releases]^}" TextDecorations="Underline" />
     </Button>
 
-    <Button Name="LicensesButton" HorizontalAlignment="Center" Margin="0,6,0,0"
-            Click="OnLicenses" Content="{Binding [licenses.label]^}" />
+    <Button Name="LicensesButton" Classes="link" HorizontalAlignment="Center"
+            Click="OnLicenses">
+      <TextBlock Text="{Binding [licenses.label]^}" TextDecorations="Underline" />
+    </Button>
   </StackPanel>
 
 </Window>
