@@ -35,6 +35,12 @@ Every binary is NativeAOT compiled, so there is no .NET runtime to install.
 **Help → About** shows the installed version and links to [Releases](../../releases).
 On macOS it is in the application menu.
 
+| Windows | macOS |
+| --- | --- |
+| ![About window on Windows](docs/images/about-windows.png) | ![About window on macOS](docs/images/about-macos.png) |
+
+![macOS application menu with About Camera Control](docs/images/about-macos-menu.png)
+
 Release notes identify unsigned Windows or ad-hoc-signed, unnotarized macOS builds. Windows may
 show SmartScreen. On macOS, use **System Settings → Privacy & Security → Open Anyway**, or
 `xattr -dr com.apple.quarantine "/Applications/Camera Control.app"`.
