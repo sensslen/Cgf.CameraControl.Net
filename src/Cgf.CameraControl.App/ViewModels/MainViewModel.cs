@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using Cgf.CameraControl.App.Editing;
 using Cgf.CameraControl.App.Hosting;
 using Cgf.CameraControl.App.Localization;
@@ -31,6 +32,17 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     /// Supplied by the window for the same reason: a modal dialog needs an owner.
     public Func<Task>? ShowLicenses { get; set; }
+
+    /// Supplied by the window for the same reason.
+    public Func<Task>? ShowAbout { get; set; }
+
+    /// The Help menu and the macOS application menu carry the same label. It names the application,
+    /// and where the name goes in the sentence depends on the language, so it is one string with the
+    /// name left for this to fill in.
+    public string AboutLabel => string.Format(
+        CultureInfo.CurrentUICulture,
+        Strings.Text("about.label"),
+        Strings.Text("app.title"));
 
     /// Where the configuration is written when it has never had a path.
     public Func<Task<string?>>? PickSaveFile { get; set; }
@@ -478,6 +490,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
+        OnPropertyChanged(nameof(AboutLabel));
+
         if (_host.ConfigPath is null)
         {
             ConfigPath = Strings.Text("config.none");
@@ -502,6 +516,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private async Task ShowLicensesAsync()
     {
         if (ShowLicenses is { } show)
+        {
+            await show().ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ShowAboutAsync()
+    {
+        if (ShowAbout is { } show)
         {
             await show().ConfigureAwait(true);
         }

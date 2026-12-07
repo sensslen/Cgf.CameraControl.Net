@@ -97,6 +97,11 @@
   "language": {
     "label": "语言"
   },
+  "about": {
+    "label": "关于 {0}",
+    "version": "版本",
+    "releases": "GitHub 发布页面"
+  },
   "licenses": {
     "label": "第三方许可",
     "app": "摄像机控制本身采用 MIT 许可。",
