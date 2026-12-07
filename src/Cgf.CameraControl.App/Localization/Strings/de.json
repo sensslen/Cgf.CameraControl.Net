@@ -97,6 +97,11 @@
   "language": {
     "label": "Sprache"
   },
+  "about": {
+    "label": "Über {0}",
+    "version": "Version",
+    "releases": "Releases auf GitHub"
+  },
   "licenses": {
     "label": "Lizenzen Dritter",
     "app": "Kamerasteuerung selbst steht unter der MIT-Lizenz.",

@@ -356,6 +356,7 @@
           </MenuItem.ItemContainerTheme>
         </MenuItem>
         <MenuItem Header="{Binding Strings[menu.help]^}">
+          <MenuItem Header="{Binding AboutLabel}" Command="{Binding ShowAboutCommand}" />
           <MenuItem Header="{Binding Strings[licenses.label]^}" Command="{Binding ShowLicensesCommand}" />
         </MenuItem>
       </Menu>

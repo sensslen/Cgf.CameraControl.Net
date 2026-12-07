@@ -97,6 +97,11 @@
   "language": {
     "label": "Idioma"
   },
+  "about": {
+    "label": "Sobre o {0}",
+    "version": "Versão",
+    "releases": "Versões no GitHub"
+  },
   "licenses": {
     "label": "Licenças de terceiros",
     "app": "O Controle de câmeras usa a licença MIT.",

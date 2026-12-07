@@ -5,14 +5,16 @@ using Cgf.CameraControl.Core.Scenes;
 
 namespace Cgf.CameraControl.App;
 
-// Four things in this application fail under trimming without failing the build. AtemSharp finds
+// Five things in this application fail under trimming without failing the build. AtemSharp finds
 // its command types through Assembly.GetTypes(), which trimming can empty, leaving a build that
 // connects to a switcher and decodes nothing. The SignalR camera serializes its state through a
 // resolver chain that has nothing behind the generated resolver, so a camera can connect and then
 // fail every update. Localization would silently serve English if its strings stopped being
 // reachable. The configuration's section polymorphism is added to the generated contract at run
-// time, so a record the trimmer cut off would only show as entries that no longer load. The release
-// workflow runs this against every published binary so that none of the four reaches a tag.
+// time, so a record the trimmer cut off would only show as entries that no longer load. The version
+// the About window shows is read from an assembly attribute, which an About window with no number
+// in it would be the only sign of losing. The release workflow runs this against every published
+// binary so that none of the five reaches a tag.
 public static class AotProbes
 {
     public static int Run()
@@ -30,7 +32,10 @@ public static class AotProbes
         var configuration = ProbeConfiguration();
         Console.WriteLine(configuration.Report);
 
-        return atem.RegistryAlive && signalr.Alive && localization.Alive && configuration.Alive ? 0 : 1;
+        var version = ProbeVersion();
+        Console.WriteLine(version.Report);
+
+        return atem.RegistryAlive && signalr.Alive && localization.Alive && configuration.Alive && version.Alive ? 0 : 1;
     }
 
     /// One entry of every registered type and a scene, read, written and read again, and one value
@@ -117,6 +122,11 @@ public static class AotProbes
             ? (true, $"localization {Localizer.Languages.Count} languages -> OK: all resolve")
             : (false, $"localization -> FAIL: not embedded or not reachable: {string.Join(", ", missing)}");
     }
+
+    private static (bool Alive, string Report) ProbeVersion() =>
+        AppInfo.Version.Length > 0
+            ? (true, $"version {AppInfo.Version} -> OK: stamped on the binary")
+            : (false, "version -> FAIL: the binary carries no version for the About window to show");
 
     private static string Latest(IObservable<string> source)
     {

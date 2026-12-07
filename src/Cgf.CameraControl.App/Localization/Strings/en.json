@@ -97,6 +97,11 @@
   "language": {
     "label": "Language"
   },
+  "about": {
+    "label": "About {0}",
+    "version": "Version",
+    "releases": "Releases on GitHub"
+  },
   "licenses": {
     "label": "Third-party licences",
     "app": "Camera Control itself is MIT licensed.",

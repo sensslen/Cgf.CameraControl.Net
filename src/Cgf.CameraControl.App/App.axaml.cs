@@ -21,7 +21,21 @@ public partial class App : Application
     private Task? _release;
     private bool _released;
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    // The macOS platform reads the application menu once, when setup finishes, which is before the
+    // view model exists and before OnFrameworkInitializationCompleted. A menu set later is ignored
+    // and the default "About Avalonia" stays, so the item is in place from here and filled in once
+    // there is something for it to say and do.
+    private readonly NativeMenuItem _about = new() { Header = "About" };
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            NativeMenu.SetMenu(this, [_about]);
+        }
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -49,6 +63,8 @@ public partial class App : Application
             _model.PickFile = window.PickFileAsync;
             _model.PickSaveFile = window.PickSaveFileAsync;
             _model.ShowLicenses = () => new LicensesWindow { DataContext = strings }.ShowDialog(window);
+            _model.ShowAbout = () => new AboutWindow { DataContext = strings }.ShowDialog(window);
+            ConnectApplicationMenu(_model);
             _model.AskToSave = (canSave, issues) => AskWindow.LeavingAsync(window, strings, canSave, issues);
             _model.AskToDelete = (entry, references) => AskWindow.DeletingAsync(window, strings, entry, references);
             _model.AskToAdd = entry => AddEntryWindow.AskAsync(window, entry);
@@ -67,6 +83,20 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// Other platforms have no application menu, and their About is in the window's own Help menu.
+    private void ConnectApplicationMenu(MainViewModel model)
+    {
+        _about.Header = model.AboutLabel;
+        _about.Command = model.ShowAboutCommand;
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.AboutLabel))
+            {
+                _about.Header = model.AboutLabel;
+            }
+        };
     }
 
     /// The first close is refused and finished asynchronously: unsaved edits are offered for saving,

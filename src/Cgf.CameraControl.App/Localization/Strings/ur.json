@@ -97,6 +97,11 @@
   "language": {
     "label": "زبان"
   },
+  "about": {
+    "label": "{0} کے بارے میں",
+    "version": "ورژن",
+    "releases": "GitHub پر ریلیزز"
+  },
   "licenses": {
     "label": "فریق ثالث کے لائسنس",
     "app": "کیمرہ کنٹرول خود MIT لائسنس کے تحت ہے۔",

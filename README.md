@@ -32,6 +32,15 @@ the headless TypeScript implementation.
 
 Every binary is NativeAOT compiled, so there is no .NET runtime to install.
 
+**Help → About** shows the installed version and links to [Releases](../../releases).
+On macOS it is in the application menu.
+
+| Windows | macOS |
+| --- | --- |
+| ![About window on Windows](docs/images/about-windows.png) | ![About window on macOS](docs/images/about-macos.png) |
+
+![macOS application menu with About Camera Control](docs/images/about-macos-menu.png)
+
 Release notes identify unsigned Windows or ad-hoc-signed, unnotarized macOS builds. Windows may
 show SmartScreen. On macOS, use **System Settings → Privacy & Security → Open Anyway**, or
 `xattr -dr com.apple.quarantine "/Applications/Camera Control.app"`.
@@ -175,12 +184,12 @@ without a display or a controller.
 AtemSharp reflects over command types, and NativeAOT translations use embedded resources rather
 than satellite assemblies. Trimming can break either without a build failure.
 `CgfCameraControl --aot-probe` checks ATEM command decoding, SignalR state serialization through
-the hub protocol and every language. It exits non-zero on failure. Releases run it on every binary
+the hub protocol, every language and the version. It exits non-zero on failure. Releases run it on every binary
 before upload.
 
 ### Third-party licences
 
-**Help → Third-party licences** lists shipped packages and artwork. Rows show full licence text,
+**Help → Third-party licences**, also a button in **Help → About**, lists shipped packages and artwork. Rows show full licence text,
 using the package's published text or its declared SPDX licence. `Cgf.CameraControl.Licenses.Generator`
 embeds texts and reports, with no runtime fetching. Artwork uses a separate hand-written report.
 Missing text or a missing package report fails the build.

@@ -97,6 +97,11 @@
   "language": {
     "label": "Langue"
   },
+  "about": {
+    "label": "À propos de {0}",
+    "version": "Version",
+    "releases": "Versions publiées sur GitHub"
+  },
   "licenses": {
     "label": "Licences tierces",
     "app": "Contrôle des caméras est lui-même distribué sous licence MIT.",
