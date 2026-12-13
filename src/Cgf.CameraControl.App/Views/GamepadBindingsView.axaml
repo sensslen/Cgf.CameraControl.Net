@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:edit="using:Cgf.CameraControl.App.Editing"
+             xmlns:views="using:Cgf.CameraControl.App.Views"
+             x:Class="Cgf.CameraControl.App.Views.GamepadBindingsView"
+             x:DataType="edit:GamepadBindingsField">
+  <StackPanel Spacing="8" Margin="0,8,0,14">
+    <TextBlock Text="{Binding Caption^}" FontWeight="SemiBold" />
+    <views:GamepadWireframe Height="230" IsEditing="True"
+                            SelectedControl="{Binding SelectedControl, Mode=TwoWay}" />
+    <TextBlock Text="{Binding FaceLabels}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding Strings[edit.gamepadFixed]^}" TextWrapping="Wrap" />
+    <ContentControl Content="{Binding ConnectionType}" />
+    <ContentControl Content="{Binding Modifier}" />
+    <ContentControl Content="{Binding DirectOverride}" />
+    <TextBlock Text="{Binding SelectionName}" FontWeight="SemiBold" />
+    <ItemsControl ItemsSource="{Binding SelectionFields}" IsEnabled="{Binding CanEditSelection}" />
+    <TextBlock Classes="wrong" Text="{Binding Error}"
+               AutomationProperties.LiveSetting="Polite"
+               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+</UserControl>

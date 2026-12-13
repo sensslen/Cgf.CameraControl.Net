@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:edit="using:Cgf.CameraControl.App.Editing"
+             xmlns:views="using:Cgf.CameraControl.App.Views"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="460"
@@ -46,6 +47,71 @@
   </UserControl.Styles>
 
   <UserControl.DataTemplates>
+    <DataTemplate DataType="edit:GamepadBindingsField">
+      <views:GamepadBindingsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="edit:KeyRowsField">
+      <StackPanel Margin="0,8,0,14" Spacing="6">
+        <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding Caption^}" />
+        <Grid ColumnDefinitions="120,8,180">
+          <TextBlock Classes="caption" Text="{Binding Strings[edit.keyboardKey]^}" />
+          <TextBlock Grid.Column="2" Classes="caption" Text="{Binding ValueCaption^}" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="edit:KeyRow">
+              <Grid ColumnDefinitions="120,8,180,8,Auto" Margin="0,0,0,6">
+                <TextBox Text="{Binding Key}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.keyboardKey]^}" />
+                <TextBox Grid.Column="2" Text="{Binding Value}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).ValueCaption^}" />
+                <Button Grid.Column="4" Classes="remove" Content="&#x2715;"
+                        AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.delete]^}"
+                        Command="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).RemoveRowCommand}"
+                        CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button HorizontalAlignment="Left" Command="{Binding AddRowCommand}" Content="{Binding Strings[edit.add]^}" />
+        <TextBlock Classes="wrong" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="edit:FunctionsField">
+      <StackPanel Margin="0,8,0,14" Spacing="6">
+        <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding Caption^}" />
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="edit:FunctionRow">
+              <StackPanel Margin="0,0,0,12">
+                <Grid Margin="0,0,0,14">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" MaxWidth="280" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Classes="caption" Text="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).Strings[edit.functionName]^}" />
+                  <TextBox Grid.Column="2" HorizontalAlignment="Stretch" Text="{Binding Name}"
+                           AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).Strings[edit.functionName]^}" />
+                  <Button Grid.Column="4" Classes="remove" Content="&#x2715;"
+                          AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).Strings[edit.delete]^}"
+                          Command="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).RemoveRowCommand}"
+                          CommandParameter="{Binding}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Fields}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button HorizontalAlignment="Left" Command="{Binding AddRowCommand}" Content="{Binding Strings[edit.add]^}" />
+        <TextBlock Classes="wrong" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="edit:TextField">
       <Grid Classes="field" ColumnDefinitions="180,12,*" RowDefinitions="Auto,Auto">
         <TextBlock Classes="caption" Text="{Binding Caption^}" />

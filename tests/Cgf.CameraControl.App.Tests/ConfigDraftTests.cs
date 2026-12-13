@@ -625,15 +625,18 @@ public class ConfigDraftTests
         public void AValueNoFieldShowsIsListedWithItsPath()
         {
             var pad = Assert.IsType<GamepadConfiguration>(Load(Desk, out _).Interfaces[0]);
-            pad.Functions = new Dictionary<string, Input.Sdl.Hmi.Gamepad.Shared.ConnectionChange.SpecialFunctionConfiguration>
+            pad.ConnectionChange = new Input.Sdl.Hmi.Gamepad.Shared.ConnectionChange.DirectionalConnectionChangeConfiguration
             {
-                ["wide"] = new Input.Sdl.Hmi.Gamepad.Shared.ConnectionChange.MacroLoopSpecialFunctionConfiguration { Indexes = [] },
+                Directions = new Dictionary<int, IReadOnlyDictionary<Input.Sdl.Hmi.Gamepad.Shared.ButtonDirection, int>>
+                {
+                    [2] = null!,
+                },
             };
 
             var draft = ConfigDraft.From(new Localizer(), new RootConfig([], [], [pad]));
 
             Assert.Contains(
-                "gamepad [1]: functions.wide.indexes: The field indexes must hold at least one entry.",
+                "gamepad [1]: connectionChange.directions.2: expected an object, found null",
                 draft.Issues);
             Assert.False(draft.CanSave);
         }

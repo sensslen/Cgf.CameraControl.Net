@@ -83,12 +83,7 @@ internal static class EntrySchema
                     optionLabelPrefix: "edit.mixerTally"),
             ],
             GamepadConfiguration pad => Gamepad(strings, pad, pads),
-            KeyboardConfiguration keyboard =>
-            [
-                VideoMixer(strings, keyboard),
-                CameraMap(strings, keyboard),
-                EnableChangingProgram(strings, keyboard),
-            ],
+            KeyboardConfiguration keyboard => Keyboard(strings, keyboard),
             _ => [],
         };
 
@@ -142,6 +137,7 @@ internal static class EntrySchema
             pad.SupportsHid ? Names(names) : [Name(GamepadBackend.Sdl, names)],
             () => Name(pad.Backend ?? GamepadBackend.Sdl, names),
             value => pad.Backend = Parse(value, names));
+        var bindings = new GamepadBindingsField(strings, pad);
         return
         [
             backend,
@@ -153,7 +149,119 @@ internal static class EntrySchema
             new FractionField(strings, "deadzone", "edit.deadzone",
                 () => pad.Deadzone ?? GamepadConfiguration.DefaultDeadzone, value => pad.Deadzone = value),
             new SwitchField(strings, "rumble", "edit.rumble", () => pad.Rumble ?? true, value => pad.Rumble = value),
+            new FunctionsField(strings, pad, bindings.Rename, bindings.RefreshFunctions),
+            bindings,
         ];
+    }
+
+    private static IReadOnlyList<Field> Keyboard(ILocalizer strings, KeyboardConfiguration keyboard)
+    {
+        var bindings = new KeyboardFunctionsField(strings, keyboard);
+        var directions = new List<TextField>(4);
+        var directionFields = new[]
+        {
+            (ButtonDirection.Up, "edit.selectUp"),
+            (ButtonDirection.Down, "edit.selectDown"),
+            (ButtonDirection.Left, "edit.selectLeft"),
+            (ButtonDirection.Right, "edit.selectRight"),
+        };
+        foreach (var (direction, label) in directionFields)
+        {
+            directions.Add(Direction(strings, keyboard, direction, label, directions));
+        }
+
+        foreach (var field in directions)
+        {
+            field.Edited += (_, _) =>
+            {
+                foreach (var other in directions)
+                {
+                    if (!ReferenceEquals(other, field))
+                    {
+                        other.Validate();
+                    }
+                }
+            };
+        }
+
+        return
+        [
+            VideoMixer(strings, keyboard),
+            CameraMap(strings, keyboard),
+            EnableChangingProgram(strings, keyboard),
+            KeyField(strings, "keys.pan.left", "edit.panLeft", () => keyboard.Keys.Pan?.Left,
+                value => keyboard.Keys = keyboard.Keys with { Pan = (keyboard.Keys.Pan ?? new()) with { Left = value } }),
+            KeyField(strings, "keys.pan.right", "edit.panRight", () => keyboard.Keys.Pan?.Right,
+                value => keyboard.Keys = keyboard.Keys with { Pan = (keyboard.Keys.Pan ?? new()) with { Right = value } }),
+            KeyField(strings, "keys.tilt.up", "edit.tiltUp", () => keyboard.Keys.Tilt?.Up,
+                value => keyboard.Keys = keyboard.Keys with { Tilt = (keyboard.Keys.Tilt ?? new()) with { Up = value } }),
+            KeyField(strings, "keys.tilt.down", "edit.tiltDown", () => keyboard.Keys.Tilt?.Down,
+                value => keyboard.Keys = keyboard.Keys with { Tilt = (keyboard.Keys.Tilt ?? new()) with { Down = value } }),
+            KeyField(strings, "keys.zoom.in", "edit.zoomIn", () => keyboard.Keys.Zoom?.In,
+                value => keyboard.Keys = keyboard.Keys with { Zoom = (keyboard.Keys.Zoom ?? new()) with { In = value } }),
+            KeyField(strings, "keys.zoom.out", "edit.zoomOut", () => keyboard.Keys.Zoom?.Out,
+                value => keyboard.Keys = keyboard.Keys with { Zoom = (keyboard.Keys.Zoom ?? new()) with { Out = value } }),
+            KeyField(strings, "keys.focus.near", "edit.focusNear", () => keyboard.Keys.Focus?.Near,
+                value => keyboard.Keys = keyboard.Keys with { Focus = (keyboard.Keys.Focus ?? new()) with { Near = value } }),
+            KeyField(strings, "keys.focus.far", "edit.focusFar", () => keyboard.Keys.Focus?.Far,
+                value => keyboard.Keys = keyboard.Keys with { Focus = (keyboard.Keys.Focus ?? new()) with { Far = value } }),
+            .. directions,
+            KeyField(strings, "keys.cut", "edit.cutKey", () => keyboard.Keys.Cut,
+                value => keyboard.Keys = keyboard.Keys with { Cut = value }),
+            KeyField(strings, "keys.auto", "edit.autoKey", () => keyboard.Keys.Auto,
+                value => keyboard.Keys = keyboard.Keys with { Auto = value }),
+            new KeyboardInputsField(strings, keyboard),
+            new FunctionsField(strings, keyboard, bindings.Rename),
+            bindings,
+        ];
+    }
+
+    private static TextField KeyField(ILocalizer strings, string key, string label, Func<string?> read, Action<string?> write) =>
+        new(strings, key, label, read, write,
+            validate: value => value.Length == 0 || KeyboardKeyValidation.ValidKey(value) ? null : strings.Text("edit.keyRequired"));
+
+    private static TextField Direction(
+        ILocalizer strings,
+        KeyboardConfiguration keyboard,
+        ButtonDirection direction,
+        string label,
+        List<TextField> allDirections)
+    {
+        TextField? self = null;
+        self = new TextField(strings, $"keys.connectionChange.{direction}", label,
+            () => keyboard.Keys.ConnectionChange?.GetValueOrDefault(direction),
+            value =>
+            {
+                var map = (keyboard.Keys.ConnectionChange ?? new Dictionary<ButtonDirection, string>()).ToDictionary();
+                if (value is null)
+                {
+                    map.Remove(direction);
+                }
+                else
+                {
+                    map[direction] = value;
+                }
+
+                keyboard.Keys = keyboard.Keys with { ConnectionChange = map };
+            },
+            validate: value =>
+            {
+                if (value.Length == 0)
+                {
+                    return null;
+                }
+
+                var parsed = KeyboardKeyValidation.ParseKey(value);
+                if (parsed is null)
+                {
+                    return strings.Text("edit.keyRequired");
+                }
+
+                return allDirections.Any(other => !ReferenceEquals(other, self) && KeyboardKeyValidation.ParseKey(other.Value) == parsed)
+                    ? strings.Text("edit.keyDuplicate")
+                    : null;
+            });
+        return self;
     }
 
     private static NumberField VideoMixer(ILocalizer strings, ControlInterfaceConfiguration control) =>

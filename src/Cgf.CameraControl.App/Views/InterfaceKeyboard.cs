@@ -43,12 +43,27 @@ public sealed class InterfaceKeyboard
             return true;
         }
 
+        var executed = new HashSet<KeyButtonViewModel>();
         foreach (var button in target.Buttons.Where(button => button.Key == key))
         {
+            executed.Add(button);
             button.IsHeld = true;
             if (button.Command.CanExecute(null))
             {
                 button.Command.Execute(null);
+            }
+        }
+
+        if (target.Keys.FunctionKeys is { } functionKeys && functionKeys.TryGetValue(key, out var name))
+        {
+            var button = target.Functions.FirstOrDefault(b => b.Label == name);
+            if (button is not null && !executed.Contains(button))
+            {
+                button.IsHeld = true;
+                if (button.Command.CanExecute(null))
+                {
+                    button.Command.Execute(null);
+                }
             }
         }
 
@@ -70,12 +85,26 @@ public sealed class InterfaceKeyboard
 
         foreach (var button in target.Buttons.Where(button => button.Key == key))
         {
-            button.IsHeld = false;
+            button.IsHeld = target.Functions.Contains(button) && IsFunctionHeld(target, button);
+        }
+
+        if (target.Keys.FunctionKeys is { } functionKeys && functionKeys.TryGetValue(key, out var name))
+        {
+            var button = target.Functions.FirstOrDefault(b => b.Label == name);
+            if (button is not null)
+            {
+                button.IsHeld = IsFunctionHeld(target, button);
+            }
         }
 
         Apply(target, surface);
         return true;
     }
+
+    private bool IsFunctionHeld(InterfaceViewModel target, KeyButtonViewModel button) =>
+        (button.Key is { } primary && _held.Contains(primary))
+        || (target.Keys.FunctionKeys is { } functionKeys
+            && _held.Any(k => functionKeys.TryGetValue(k, out var name) && name == button.Label));
 
     /// Losing the window with a key down means no key up ever arrives, and a camera left running is
     /// how a shot ends up pointing at the ceiling.
@@ -95,6 +124,7 @@ public sealed class InterfaceKeyboard
 
     private static bool Binds(InterfaceViewModel target, Key key) =>
         target.Buttons.Any(button => button.Key == key)
+        || target.Keys.FunctionKeys?.ContainsKey(key) == true
         || target.Keys.ConnectionChange.ContainsKey(key)
         || Axes(target.Keys).Contains(key);
 

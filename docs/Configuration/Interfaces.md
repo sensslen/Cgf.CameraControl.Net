@@ -98,11 +98,20 @@ A pad has four face buttons and no more. The way past four is the modifier sets:
 
 A modifier overrides only its bound buttons; others use `default`.
 
-The gamepad drawing is read-only. Symbols match the physical pad: face symbols, d-pad arrows and
+The live gamepad drawing is read-only. Symbols match the physical pad: face symbols, d-pad arrows and
 L1/L2/R1/R2. Its legend follows the active modifier. Preview/program directions use their bus
 colors, triggers fill with travel, and unbound controls are faded.
 
 ![A gamepad interface, with R1, R2, triangle and right held and L2 half pulled](../images/interface-gamepad.png)
+
+In configuration edit mode, select a face button or d-pad direction on the drawing by mouse or
+keyboard to edit it. Face functions and direct-selection inputs have default, alt and altLower
+sets; choose Unbound (or Inherited from default on alt sets) or clear an input to remove a binding.
+Directional selection uses source and target rows for each direction without modifiers. Switching
+selection schemes replaces the existing mappings. The other controls have fixed assignments and are
+not editable.
+
+![Gamepad bindings editor with the upper face button selected on the drawing, showing the direction pad selection mode, modifier set and bound function](../images/interface-gamepad-editor.png)
 
 ## `keyboard`
 
@@ -154,9 +163,19 @@ All keys are optional; only bound actions appear as buttons. One bound axis end 
 in that direction; mouse controls work even with no axis keys. `input` selects inputs directly,
 beyond the gamepad's four directions. Keyboard bindings have no modifier sets.
 
+In configuration edit mode, a keyboard interface exposes these bindings alongside its named
+functions. Enter [key names](#key-names); leave an action's key empty to unbind it.
+`connectionChange` targets for a keyboard interface are kept as loaded.
+
+![Keyboard bindings editor showing cut and auto keys, input selection bindings and function key bindings](../images/interface-keyboard-editor.png)
+
 ## Functions
 
 Functions are bound by name. Names label keyboard buttons and gamepad controls.
+In configuration edit mode, add, edit or remove functions on either interface type; bindings
+follow a function when it is renamed and are removed with it.
+
+![Functions editor showing named key and macro loop functions with their type pickers and parameters](../images/interface-functions-editor.png)
 
 ```json
 "functions": {
@@ -201,7 +220,10 @@ Two preview-selection schemes:
 ```
 
 `direct` binds each direction to a fixed input, with a set per modifier. A modifier set that is
-absent falls back to `default`.
+absent falls back to `default`; a present empty set binds no directions. In the editor, uncheck
+**Override the default direction set** for `alt` or `altLower` to make that set absent and use
+`default`. Check it to define an independent set, even an empty one. Clearing its last input
+keeps the empty set rather than restoring fallback.
 
 ```json
 "connectionChange": {

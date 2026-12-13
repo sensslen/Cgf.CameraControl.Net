@@ -86,7 +86,7 @@ public abstract partial class EntryDraft : ViewModelBase
 
     public bool HasFields => Fields.Count > 1;
 
-    /// What the record's rules refuse in a value no field shows, such as a function's index.
+    /// What the record's rules refuse outside the top-level fields.
     public IReadOnlyList<ValueProblem> Refusals { get; private set; } = [];
 
     public event EventHandler? Edited;
@@ -147,10 +147,10 @@ public abstract partial class EntryDraft : ViewModelBase
         var problems = _entry.Validate().ToList();
         foreach (var field in Fields)
         {
-            field.Refuse(problems.FirstOrDefault(problem => problem.Path == field.Key)?.Message);
+            field.ApplyRefusals(problems);
         }
 
-        Refusals = [.. problems.Where(problem => Fields.All(field => field.Key != problem.Path))];
+        Refusals = [.. problems.Where(problem => Fields.All(field => !field.AcceptsRefusal(problem)))];
     }
 
     private void OnFieldEdited(object? sender, EventArgs e)
