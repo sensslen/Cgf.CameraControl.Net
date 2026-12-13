@@ -522,6 +522,36 @@ public class FunctionEditorTests
         Assert.Equal("edit.inherited", altChoice.Items[0].CaptionKey);
     }
 
+    [Fact]
+    public void RenamingFunctionToleratesNullKeyboardFunctionBinding()
+    {
+        var control = new KeyboardConfiguration
+        {
+            Functions = new Dictionary<string, SpecialFunctionConfiguration>
+            {
+                ["wide"] = new KeySpecialFunctionConfiguration { Index = 1 },
+            },
+            Keys = new KeyBindings
+            {
+                Function = new Dictionary<string, string>
+                {
+                    ["F1"] = null!,
+                    ["F2"] = "wide",
+                },
+            },
+        };
+        var draft = Draft(control);
+        var functions = Functions(draft);
+        var bindings = draft.Interfaces[0].Fields.OfType<KeyboardFunctionsField>().Single();
+
+        functions.Rows[0].Name = "tight";
+
+        Assert.Equal(2, bindings.Rows.Count);
+        Assert.Null(bindings.Rows[0].Value);
+        Assert.Equal("tight", bindings.Rows[1].Value);
+        Assert.NotNull(bindings.Error);
+    }
+
     private static ConfigDraft Draft(ControlInterfaceConfiguration control)
     {
         control.Instance = 1;

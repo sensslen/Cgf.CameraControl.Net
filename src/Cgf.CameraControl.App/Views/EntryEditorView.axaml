@@ -85,9 +85,16 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="edit:FunctionRow">
               <StackPanel Margin="0,0,0,12">
-                <Grid ColumnDefinitions="180,12,*,8,Auto" Margin="0,0,0,14">
+                <Grid Margin="0,0,0,14">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" MaxWidth="280" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
                   <TextBlock Classes="caption" Text="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).Strings[edit.functionName]^}" />
-                  <TextBox Grid.Column="2" Classes="value" Text="{Binding Name}"
+                  <TextBox Grid.Column="2" HorizontalAlignment="Stretch" Text="{Binding Name}"
                            AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).Strings[edit.functionName]^}" />
                   <Button Grid.Column="4" Classes="remove" Content="&#x2715;"
                           AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:FunctionsField)DataContext).Strings[edit.delete]^}"

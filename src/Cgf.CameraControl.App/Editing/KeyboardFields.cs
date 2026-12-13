@@ -150,7 +150,7 @@ public sealed class KeyboardFunctionsField : KeyRowsField
     {
         foreach (var row in Rows.ToList())
         {
-            if (!renames.TryGetValue(row.Value, out var newName))
+            if (row.Value is null || !renames.TryGetValue(row.Value, out var newName))
             {
                 continue;
             }
