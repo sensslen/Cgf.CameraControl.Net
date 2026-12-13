@@ -111,6 +111,8 @@ Directional selection uses source and target rows for each direction without mod
 selection schemes replaces the existing mappings. The other controls have fixed assignments and are
 not editable.
 
+![Gamepad bindings editor with the upper face button selected on the drawing, showing the direction pad selection mode, modifier set and bound function](../images/interface-gamepad-editor.png)
+
 ## `keyboard`
 
 Keep the window active and select the keyboard interface. Configured keys work even when a list,
@@ -165,11 +167,15 @@ In configuration edit mode, a keyboard interface exposes these bindings alongsid
 functions. Enter [key names](#key-names); leave an action's key empty to unbind it.
 `connectionChange` targets for a keyboard interface are kept as loaded.
 
+![Keyboard bindings editor showing cut and auto keys, input selection bindings and function key bindings](../images/interface-keyboard-editor.png)
+
 ## Functions
 
 Functions are bound by name. Names label keyboard buttons and gamepad controls.
 In configuration edit mode, add, edit or remove functions on either interface type; bindings
 follow a function when it is renamed and are removed with it.
+
+![Functions editor showing named key and macro loop functions with their type pickers and parameters](../images/interface-functions-editor.png)
 
 ```json
 "functions": {
