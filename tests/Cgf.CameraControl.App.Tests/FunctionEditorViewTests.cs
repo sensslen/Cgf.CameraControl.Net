@@ -14,7 +14,7 @@ public class FunctionEditorViewTests
     [Fact]
     public async Task FunctionParametersAndKeyboardBindingsAppearInEditor()
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EntryEditorViewTests).Assembly);
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FunctionEditorViewTests).Assembly);
         await session.Dispatch(() =>
         {
             var entry = new NewEntry(new Localizer(), EntryKind.Interface, 1) { SelectedType = "keyboard" }.Entry;

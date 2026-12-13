@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reactive.Linq;
 using Cgf.CameraControl.App.Localization;
 using Cgf.CameraControl.App.ViewModels;
+using Cgf.CameraControl.Core.Configuration;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cgf.CameraControl.App.Editing;
@@ -62,6 +63,11 @@ public abstract partial class Field(ILocalizer strings, string key, string label
         Error = TextError ?? Refusal;
     }
 
+    internal virtual bool AcceptsRefusal(ValueProblem problem) => problem.Path == Key;
+
+    internal virtual void ApplyRefusals(IReadOnlyList<ValueProblem> problems) =>
+        Refuse(problems.FirstOrDefault(problem => problem.Path == Key)?.Message);
+
     protected void Ready()
     {
         Validate();
@@ -93,6 +99,7 @@ public abstract partial class Field(ILocalizer strings, string key, string label
 public sealed partial class TextField : Field
 {
     private readonly Action<string?> _write;
+    private readonly Func<string, string?>? _validate;
 
     public TextField(
         ILocalizer strings,
@@ -101,10 +108,12 @@ public sealed partial class TextField : Field
         Func<string?> read,
         Action<string?> write,
         string? placeholder = null,
-        IReadOnlyList<string>? suggestions = null)
+        IReadOnlyList<string>? suggestions = null,
+        Func<string, string?>? validate = null)
         : base(strings, key, label, placeholder)
     {
         _write = write;
+        _validate = validate;
         Suggestions = suggestions ?? [];
         Value = read() ?? string.Empty;
         Ready();
@@ -117,7 +126,7 @@ public sealed partial class TextField : Field
     [ObservableProperty]
     public partial string Value { get; set; } = string.Empty;
 
-    protected override string? CheckText() => null;
+    protected override string? CheckText() => _validate?.Invoke(Value);
 
     partial void OnValueChanged(string value) => Write(() => _write(string.IsNullOrWhiteSpace(value) ? null : value));
 }
@@ -230,6 +239,7 @@ public sealed record ChoiceOption(ILocalizer Strings, string Value, string? Capt
 public sealed partial class ChoiceField : Field
 {
     private readonly Action<string> _write;
+    private readonly StringComparison _comparison;
 
     public ChoiceField(
         ILocalizer strings,
@@ -239,17 +249,26 @@ public sealed partial class ChoiceField : Field
         Func<string> read,
         Action<string> write,
         string? optionLabelPrefix = null,
-        string? emptyOptionLabel = null)
+        string? emptyOptionLabel = null,
+        StringComparison comparison = StringComparison.OrdinalIgnoreCase)
         : base(strings, key, label)
     {
         _write = write;
+        _comparison = comparison;
         Options = options;
-        Items = options.Select(value => new ChoiceOption(
-            strings,
-            value, value.Length == 0 && emptyOptionLabel is not null
-                ? emptyOptionLabel : optionLabelPrefix is null ? null : $"{optionLabelPrefix}.{value}")).ToArray();
+        Items = options.Select(value => new ChoiceOption(strings, value, CaptionKey(value))).ToArray();
         Value = read();
         Ready();
+
+        string? CaptionKey(string value)
+        {
+            if (value.Length == 0 && emptyOptionLabel is not null)
+            {
+                return emptyOptionLabel;
+            }
+
+            return optionLabelPrefix is null ? null : $"{optionLabelPrefix}.{value}";
+        }
     }
 
     public IReadOnlyList<string> Options { get; }
@@ -258,7 +277,7 @@ public sealed partial class ChoiceField : Field
 
     public ChoiceOption? SelectedOption
     {
-        get => Items.FirstOrDefault(option => string.Equals(option.Value, Value, StringComparison.OrdinalIgnoreCase));
+        get => Items.FirstOrDefault(option => string.Equals(option.Value, Value, _comparison));
         set
         {
             if (value is not null)

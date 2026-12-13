@@ -48,7 +48,8 @@ public class GamepadWireframeTests
             {
                 var draft = EntryDraft.Interface(new Localizer(), new GamepadConfiguration
                 {
-                    Instance = 1, VideoMixer = 1,
+                    Instance = 1,
+                    VideoMixer = 1,
                     ConnectionChange = new DirectConnectionChangeConfiguration
                     {
                         Default = new Dictionary<ButtonDirection, int> { [ButtonDirection.Up] = 4 },
@@ -66,12 +67,15 @@ public class GamepadWireframeTests
                     var view = Assert.Single(editor.GetVisualDescendants().OfType<GamepadBindingsView>());
                     view.BringIntoView();
                     Dispatcher.UIThread.RunJobs();
-                    var pad = Assert.Single(view.GetVisualDescendants().OfType<GamepadWireframe>()).FindControl<Canvas>("Pad")!;
+                    var pad = Assert.Single(view.GetVisualDescendants().OfType<GamepadWireframe>()).FindControl<Canvas>("Pad");
+                    Assert.NotNull(pad);
                     Click(window, pad, new Point(95, 77));
                     binding.Modifier.Value = set;
                     Dispatcher.UIThread.RunJobs();
-                    Assert.False(binding.DirectOverride!.Value);
+                    Assert.NotNull(binding.DirectOverride);
+                    Assert.False(binding.DirectOverride.Value);
                     Assert.False(binding.CanEditSelection);
+                    Assert.Equal("4", Assert.Single(binding.SelectionFields.OfType<NumberField>()).Value);
                     AssertDirectSelection(4, absent: true);
                     ToggleOverride(true);
                     Assert.True(binding.CanEditSelection);
@@ -86,7 +90,7 @@ public class GamepadWireframeTests
                     box.Text = string.Empty;
                     Dispatcher.UIThread.RunJobs();
                     AssertDirectSelection(null, absent: false);
-                    Assert.True(binding.DirectOverride!.Value);
+                    Assert.True(binding.DirectOverride.Value);
 
                     ToggleOverride(false);
                     Assert.False(binding.CanEditSelection);
@@ -128,7 +132,8 @@ public class GamepadWireframeTests
             {
                 var original = new GamepadConfiguration
                 {
-                    Instance = 1, VideoMixer = 1,
+                    Instance = 1,
+                    VideoMixer = 1,
                     Functions = new Dictionary<string, SpecialFunctionConfiguration>
                     {
                         ["wide"] = new KeySpecialFunctionConfiguration { Index = 1 },
@@ -199,7 +204,8 @@ public class GamepadWireframeTests
             {
                 var original = new GamepadConfiguration
                 {
-                    Instance = 1, VideoMixer = 1,
+                    Instance = 1,
+                    VideoMixer = 1,
                     ConnectionChange = new DirectConnectionChangeConfiguration
                     {
                         Default = new Dictionary<ButtonDirection, int> { [ButtonDirection.Right] = 9 },
@@ -240,6 +246,7 @@ public class GamepadWireframeTests
                     Assert.NotNull(binding.Error);
                     binding.SelectedControl = GamepadEditableControl.DPadRight;
                     Assert.NotNull(binding.Error);
+                    Assert.Contains("D-pad ↑", binding.Error, StringComparison.Ordinal);
                     binding.SelectedControl = GamepadEditableControl.DPadUp;
                     Assert.Equal("not a number", Assert.Single(binding.SelectionFields.OfType<NumberField>()).Value);
                     number.Value = string.Empty;
@@ -247,7 +254,6 @@ public class GamepadWireframeTests
                     Assert.False(((DirectConnectionChangeConfiguration)Reload(draft).ConnectionChange).Default.ContainsKey(ButtonDirection.Up));
 
                     binding.ConnectionType.Value = "directional";
-                    Assert.False(binding.ShowsModifier);
                     var map = Assert.Single(binding.SelectionFields.OfType<MapField>());
                     map.AddRowCommand.Execute(null);
                     map.Rows[0].Key = "2";
@@ -286,13 +292,22 @@ public class GamepadWireframeTests
             {
                 var view = new GamepadWireframe { IsEditing = true };
                 var window = new Window { Width = 600, Height = 400, Content = view };
-                var activated = new List<GamepadEditableControl>();
-                view.ControlActivated += (_, control) => activated.Add(control);
                 window.Show();
                 try
                 {
                     Dispatcher.UIThread.RunJobs();
-                    var pad = view.FindControl<Canvas>("Pad")!;
+                    var pad = view.FindControl<Canvas>("Pad");
+                    Assert.NotNull(pad);
+                    var knobs = pad.Children.OfType<Avalonia.Controls.Shapes.Path>().Where(p => p.Classes.Contains("knob")).ToList();
+                    Assert.Equal(2, knobs.Count);
+                    Assert.Equal(138, Canvas.GetLeft(knobs[0]));
+                    Assert.Equal(124, Canvas.GetTop(knobs[0]));
+                    Assert.Equal(222, Canvas.GetLeft(knobs[1]));
+                    Assert.Equal(124, Canvas.GetTop(knobs[1]));
+                    var legend = view.FindControl<ScrollViewer>("LegendScroller");
+                    Assert.NotNull(legend);
+                    Assert.False(legend.IsVisible);
+
                     (Point Point, GamepadEditableControl Control)[] targets =
                     [
                         (new(95, 77), GamepadEditableControl.DPadUp),
@@ -308,11 +323,8 @@ public class GamepadWireframeTests
                     {
                         Click(window, pad, point);
                         Assert.Equal(control, view.SelectedControl);
-                        Assert.Equal(control, activated[^1]);
                     }
 
-                    Click(window, pad, new Point(281, 92));
-                    Assert.Equal(9, activated.Count);
                     Click(window, pad, new Point(138, 124));
                     Click(window, pad, new Point(222, 124));
                     Click(window, pad, new Point(180, 130));
@@ -320,20 +332,16 @@ public class GamepadWireframeTests
                     Click(window, pad, new Point(295, 37));
                     Click(window, pad, new Point(65, 22));
                     Click(window, pad, new Point(295, 22));
-                    Assert.Equal(9, activated.Count);
+                    Assert.Equal(GamepadEditableControl.FaceRight, view.SelectedControl);
 
                     view.SelectedControl = GamepadEditableControl.DPadUp;
                     var selected = Assert.Single(view.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("selected"));
                     Assert.Equal("D-pad ↑", AutomationProperties.GetName(selected));
-                    selected.Focus();
-                    window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-                    window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-                    Assert.Equal(GamepadEditableControl.DPadUp, activated[^1]);
-                    Assert.Equal(10, activated.Count);
 
                     view.IsEditing = false;
+                    Assert.True(legend.IsVisible);
                     Click(window, pad, new Point(265, 76));
-                    Assert.Equal(10, activated.Count);
+                    Assert.Equal(GamepadEditableControl.DPadUp, view.SelectedControl);
                     Assert.DoesNotContain(view.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("pad-editor") && b.IsVisible);
                 }
                 finally

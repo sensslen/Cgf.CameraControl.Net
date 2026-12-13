@@ -147,22 +147,14 @@ public abstract partial class EntryDraft : ViewModelBase
         var problems = _entry.Validate().ToList();
         foreach (var field in Fields)
         {
-            field.Refuse(problems.FirstOrDefault(problem => problem.Path == field.Key)?.Message);
+            field.ApplyRefusals(problems);
         }
 
-        Refusals = [.. problems.Where(problem => Fields.All(field => field.Key != problem.Path))];
+        Refusals = [.. problems.Where(problem => Fields.All(field => !field.AcceptsRefusal(problem)))];
     }
 
     private void OnFieldEdited(object? sender, EventArgs e)
     {
-        if (sender is FunctionsField)
-        {
-            foreach (var bindings in Fields.OfType<GamepadBindingsField>())
-            {
-                bindings.RefreshFunctions();
-            }
-        }
-
         // A rule can depend on another field, as the serial number does on the backend.
         CheckRules();
         Title = Describe();

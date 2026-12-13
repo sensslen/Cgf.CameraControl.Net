@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Cgf.CameraControl.App.Localization;
 using Cgf.CameraControl.App.ViewModels;
+using Cgf.CameraControl.Core.Configuration;
 using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared;
 using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared.ConnectionChange;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,16 +13,19 @@ namespace Cgf.CameraControl.App.Editing;
 public sealed partial class FunctionsField : Field
 {
     private readonly ControlInterfaceConfiguration _control;
-    private readonly Action<IReadOnlyDictionary<string, string?>>? _keyboardRename;
+    private readonly Action<IReadOnlyDictionary<string, string?>>? _onRename;
+    private readonly Action? _onChanged;
 
     public FunctionsField(
         ILocalizer strings,
         ControlInterfaceConfiguration control,
-        Action<IReadOnlyDictionary<string, string?>>? keyboardRename = null)
+        Action<IReadOnlyDictionary<string, string?>>? onRename = null,
+        Action? onChanged = null)
         : base(strings, "functions", "edit.functions")
     {
         _control = control;
-        _keyboardRename = keyboardRename;
+        _onRename = onRename;
+        _onChanged = onChanged;
         foreach (var (name, function) in control.Functions ?? new Dictionary<string, SpecialFunctionConfiguration>())
         {
             Add(name, function);
@@ -32,19 +36,27 @@ public sealed partial class FunctionsField : Field
 
     public ObservableCollection<FunctionRow> Rows { get; } = [];
 
-    protected override string? CheckText()
+    protected override string? CheckText() =>
+        NameError() ?? Rows.SelectMany(row => row.Fields).FirstOrDefault(field => field.Error is not null)?.Error;
+
+    internal override bool AcceptsRefusal(ValueProblem problem) => FindNestedField(problem.Path) is not null;
+
+    internal override void ApplyRefusals(IReadOnlyList<ValueProblem> problems)
     {
-        if (Rows.Any(row => string.IsNullOrWhiteSpace(row.Name)))
+        foreach (var field in Rows.SelectMany(row => row.Fields))
         {
-            return Strings.Text("edit.functionNameRequired");
+            field.Refuse(null);
         }
 
-        if (Rows.Select(row => row.Name).Distinct(StringComparer.Ordinal).Count() != Rows.Count)
+        foreach (var problem in problems)
         {
-            return Strings.Text("edit.functionNameDuplicate");
+            if (FindNestedField(problem.Path) is { } field)
+            {
+                field.Refuse(problem.Message);
+            }
         }
 
-        return Rows.SelectMany(row => row.Fields).FirstOrDefault(field => field.Error is not null)?.Error;
+        Validate();
     }
 
     [RelayCommand]
@@ -69,8 +81,40 @@ public sealed partial class FunctionsField : Field
         }
 
         row.Changed -= Changed;
-        RenameBindings(new Dictionary<string, string?> { [row.CommittedName] = null });
+        _onRename?.Invoke(new Dictionary<string, string?> { [row.CommittedName] = null });
         Save();
+    }
+
+    private string? NameError()
+    {
+        if (Rows.Any(row => string.IsNullOrWhiteSpace(row.Name)))
+        {
+            return Strings.Text("edit.functionNameRequired");
+        }
+
+        if (Rows.Select(row => row.Name).Distinct(StringComparer.Ordinal).Count() != Rows.Count)
+        {
+            return Strings.Text("edit.functionNameDuplicate");
+        }
+
+        return null;
+    }
+
+    private Field? FindNestedField(string path)
+    {
+        foreach (var row in Rows)
+        {
+            var prefix = $"functions.{row.CommittedName}.";
+            if (!path.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var relative = path[prefix.Length..];
+            return row.Fields.FirstOrDefault(field => field.Key == relative);
+        }
+
+        return null;
     }
 
     private void Add(string name, SpecialFunctionConfiguration function)
@@ -86,8 +130,7 @@ public sealed partial class FunctionsField : Field
     {
         Write(() =>
         {
-            if (Rows.Any(row => string.IsNullOrWhiteSpace(row.Name)) ||
-                Rows.Select(row => row.Name).Distinct(StringComparer.Ordinal).Count() != Rows.Count)
+            if (NameError() is not null)
             {
                 return;
             }
@@ -96,7 +139,7 @@ public sealed partial class FunctionsField : Field
                 .ToDictionary(row => row.CommittedName, row => (string?)row.Name, StringComparer.Ordinal);
             if (renames.Count != 0)
             {
-                RenameBindings(renames);
+                _onRename?.Invoke(renames);
             }
 
             foreach (var row in Rows)
@@ -105,29 +148,9 @@ public sealed partial class FunctionsField : Field
             }
 
             _control.Functions = Rows.ToDictionary(row => row.Name, row => Copy(row.Function), StringComparer.Ordinal);
+            _onChanged?.Invoke();
         });
     }
-
-    private void RenameBindings(IReadOnlyDictionary<string, string?> renames)
-    {
-        if (_control is GamepadConfiguration { Pad: { } pad } gamepad)
-        {
-            gamepad.Pad = pad with
-            {
-                Default = Rename(pad.Default, renames),
-                Alt = Rename(pad.Alt, renames),
-                AltLower = Rename(pad.AltLower, renames),
-            };
-        }
-
-        _keyboardRename?.Invoke(renames);
-    }
-
-    private static IReadOnlyDictionary<ButtonDirection, string>? Rename(
-        IReadOnlyDictionary<ButtonDirection, string>? bindings, IReadOnlyDictionary<string, string?> renames) =>
-        bindings?.Select(pair => (pair.Key, Name: renames.GetValueOrDefault(pair.Value, pair.Value)))
-            .Where(pair => pair.Name is not null)
-            .ToDictionary(pair => pair.Key, pair => pair.Name!);
 
     internal static SpecialFunctionConfiguration Copy(SpecialFunctionConfiguration function) => function switch
     {
@@ -150,6 +173,21 @@ public sealed partial class FunctionsField : Field
 
 public sealed partial class FunctionRow : ViewModelBase
 {
+    private static readonly (string Name, Func<SpecialFunctionConfiguration, bool> Match, Func<SpecialFunctionConfiguration> Create)[] FunctionTypes =
+    [
+        ("key", f => f is KeySpecialFunctionConfiguration, () => new KeySpecialFunctionConfiguration { Index = 1 }),
+        ("connectionChange", f => f is ConnectionChangeSpecialFunctionConfiguration, () => new ConnectionChangeSpecialFunctionConfiguration { Index = 1 }),
+        ("macroLoop", f => f is MacroLoopSpecialFunctionConfiguration, () => new MacroLoopSpecialFunctionConfiguration { Indexes = [0] }),
+        ("macroToggle", f => f is MacroToggleSpecialFunctionConfiguration, () => new MacroToggleSpecialFunctionConfiguration { Condition = new KeyConditionConfiguration() }),
+        ("scene", f => f is SceneSpecialFunctionConfiguration, () => new SceneSpecialFunctionConfiguration { Name = string.Empty }),
+    ];
+
+    private static readonly (string Name, Func<MacroToggleConditionConfiguration, bool> Match, Func<MacroToggleConditionConfiguration> Create)[] ConditionTypes =
+    [
+        ("key", c => c is KeyConditionConfiguration, () => new KeyConditionConfiguration()),
+        ("aux_selection", c => c is AuxSelectionConditionConfiguration, () => new AuxSelectionConditionConfiguration()),
+    ];
+
     private readonly ILocalizer _strings;
     private bool _ready;
 
@@ -184,29 +222,13 @@ public sealed partial class FunctionRow : ViewModelBase
     private void BuildFields()
     {
         Fields.Clear();
-        var type = Function switch
-        {
-            KeySpecialFunctionConfiguration => "key",
-            ConnectionChangeSpecialFunctionConfiguration => "connectionChange",
-            MacroLoopSpecialFunctionConfiguration => "macroLoop",
-            MacroToggleSpecialFunctionConfiguration => "macroToggle",
-            SceneSpecialFunctionConfiguration => "scene",
-            _ => throw new InvalidOperationException(),
-        };
+        var currentType = FunctionTypes.First(entry => entry.Match(Function)).Name;
         Add(new ChoiceField(_strings, "type", "edit.type",
-            ["key", "connectionChange", "macroLoop", "macroToggle", "scene"], () => type, value =>
+            [.. FunctionTypes.Select(entry => entry.Name)], () => currentType, value =>
             {
-                Function = value switch
-                {
-                    "key" => new KeySpecialFunctionConfiguration { Index = 1 },
-                    "connectionChange" => new ConnectionChangeSpecialFunctionConfiguration { Index = 1 },
-                    "macroLoop" => new MacroLoopSpecialFunctionConfiguration { Indexes = [0] },
-                    "macroToggle" => new MacroToggleSpecialFunctionConfiguration { Condition = new KeyConditionConfiguration() },
-                    "scene" => new SceneSpecialFunctionConfiguration { Name = string.Empty },
-                    _ => throw new ArgumentOutOfRangeException(nameof(value)),
-                };
+                Function = FunctionTypes.First(entry => entry.Name == value).Create();
                 BuildFields();
-            }));
+            }, optionLabelPrefix: "edit.functionType"));
 
         switch (Function)
         {
@@ -220,17 +242,27 @@ public sealed partial class FunctionRow : ViewModelBase
                 Add(new TextField(_strings, "name", "edit.sceneName", () => scene.Name, value => scene.Name = value ?? string.Empty));
                 break;
             case MacroLoopSpecialFunctionConfiguration loop:
-                Add(new IndexesField(_strings, loop));
+                Add(new TextField(_strings, "indexes", "edit.indexes",
+                    () => string.Join(", ", loop.Indexes),
+                    value =>
+                    {
+                        if (ParseIndexes(value ?? string.Empty) is { } numbers)
+                        {
+                            loop.Indexes = numbers;
+                        }
+                    },
+                    validate: value => ParseIndexes(value) is null ? _strings.Text("edit.indexesRequired") : null));
                 break;
             case MacroToggleSpecialFunctionConfiguration toggle:
                 Number("indexOn", "edit.indexOn", () => toggle.IndexOn, value => toggle.IndexOn = value);
                 Number("indexOff", "edit.indexOff", () => toggle.IndexOff, value => toggle.IndexOff = value);
-                var condition = toggle.Condition is KeyConditionConfiguration ? "key" : "aux_selection";
-                Add(new ChoiceField(_strings, "condition", "edit.condition", ["key", "aux_selection"], () => condition, value =>
-                {
-                    toggle.Condition = value == "key" ? new KeyConditionConfiguration() : new AuxSelectionConditionConfiguration();
-                    BuildFields();
-                }));
+                var condition = ConditionTypes.First(entry => entry.Match(toggle.Condition)).Name;
+                Add(new ChoiceField(_strings, "condition", "edit.condition",
+                    [.. ConditionTypes.Select(entry => entry.Name)], () => condition, value =>
+                    {
+                        toggle.Condition = ConditionTypes.First(entry => entry.Name == value).Create();
+                        BuildFields();
+                    }, optionLabelPrefix: "edit.conditionType"));
                 if (toggle.Condition is KeyConditionConfiguration keyCondition)
                 {
                     Number("condition.key", "edit.conditionKey", () => keyCondition.Key, value => keyCondition.Key = value);
@@ -245,36 +277,10 @@ public sealed partial class FunctionRow : ViewModelBase
         }
     }
 
-    private void Number(string key, string label, Func<int> read, Action<int> write) =>
-        Add(new NumberField(_strings, key, label, true, () => read(), value => write(value ?? 0)));
-
-    private void Add(Field field)
+    private static int[]? ParseIndexes(string value)
     {
-        field.Edited += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
-        Fields.Add(field);
-    }
-}
-
-public sealed partial class IndexesField : Field
-{
-    private readonly MacroLoopSpecialFunctionConfiguration _loop;
-
-    public IndexesField(ILocalizer strings, MacroLoopSpecialFunctionConfiguration loop)
-        : base(strings, "indexes", "edit.indexes")
-    {
-        _loop = loop;
-        Value = string.Join(", ", loop.Indexes);
-        Ready();
-    }
-
-    [ObservableProperty]
-    public partial string Value { get; set; } = string.Empty;
-
-    private int[]? Numbers()
-    {
-        var parts = Value.Split(',');
         var values = new List<int>();
-        foreach (var part in parts)
+        foreach (var part in value.Split(','))
         {
             if (!int.TryParse(part.Trim(), NumberStyles.Integer, CultureInfo.CurrentUICulture, out var number))
             {
@@ -287,13 +293,12 @@ public sealed partial class IndexesField : Field
         return [.. values];
     }
 
-    protected override string? CheckText() => Numbers() is null ? Strings.Text("edit.indexesRequired") : null;
+    private void Number(string key, string label, Func<int> read, Action<int> write) =>
+        Add(new NumberField(_strings, key, label, true, () => read(), value => write(value ?? 0)));
 
-    partial void OnValueChanged(string value) => Write(() =>
+    private void Add(Field field)
     {
-        if (Numbers() is { } numbers)
-        {
-            _loop.Indexes = numbers;
-        }
-    });
+        field.Edited += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        Fields.Add(field);
+    }
 }

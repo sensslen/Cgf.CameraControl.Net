@@ -106,9 +106,10 @@ colors, triggers fill with travel, and unbound controls are faded.
 
 In configuration edit mode, select a face button or d-pad direction on the drawing by mouse or
 keyboard to edit it. Face functions and direct-selection inputs have default, alt and altLower
-sets; choose Unbound or clear an input to remove a binding. Directional selection uses source and
-target rows for each direction without modifiers. Switching selection schemes replaces the
-existing mappings. The other controls have fixed assignments and are not editable.
+sets; choose Unbound (or Inherited from default on alt sets) or clear an input to remove a binding.
+Directional selection uses source and target rows for each direction without modifiers. Switching
+selection schemes replaces the existing mappings. The other controls have fixed assignments and are
+not editable.
 
 ## `keyboard`
 
@@ -162,6 +163,7 @@ beyond the gamepad's four directions. Keyboard bindings have no modifier sets.
 
 In configuration edit mode, a keyboard interface exposes these bindings alongside its named
 functions. Enter [key names](#key-names); leave an action's key empty to unbind it.
+`connectionChange` targets for a keyboard interface are kept as loaded.
 
 ## Functions
 

@@ -50,32 +50,23 @@
     <DataTemplate DataType="edit:GamepadBindingsField">
       <views:GamepadBindingsView />
     </DataTemplate>
-    <DataTemplate DataType="edit:KeyboardKeyField">
-      <Grid Classes="field" ColumnDefinitions="180,12,*" RowDefinitions="Auto,Auto">
-        <TextBlock Classes="caption" Text="{Binding Caption^}" />
-        <TextBox Grid.Column="2" Width="120" HorizontalAlignment="Left"
-                 Text="{Binding Value}" AutomationProperties.Name="{Binding Caption^}" />
-        <TextBlock Grid.Row="1" Grid.Column="2" Classes="wrong" Text="{Binding Error}"
-                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </Grid>
-    </DataTemplate>
 
-    <DataTemplate DataType="edit:KeyboardInputsField">
+    <DataTemplate DataType="edit:KeyRowsField">
       <StackPanel Margin="0,8,0,14" Spacing="6">
         <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding Caption^}" />
-        <Grid ColumnDefinitions="120,8,120">
+        <Grid ColumnDefinitions="120,8,180">
           <TextBlock Classes="caption" Text="{Binding Strings[edit.keyboardKey]^}" />
-          <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Strings[edit.input]^}" />
+          <TextBlock Grid.Column="2" Classes="caption" Text="{Binding ValueCaption^}" />
         </Grid>
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="edit:KeyboardInputRow">
-              <Grid ColumnDefinitions="120,8,120,8,Auto" Margin="0,0,0,6">
-                <TextBox Text="{Binding Key}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyboardInputsField)DataContext).Strings[edit.keyboardKey]^}" />
-                <TextBox Grid.Column="2" Text="{Binding Input}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyboardInputsField)DataContext).Strings[edit.input]^}" />
+            <DataTemplate DataType="edit:KeyRow">
+              <Grid ColumnDefinitions="120,8,180,8,Auto" Margin="0,0,0,6">
+                <TextBox Text="{Binding Key}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.keyboardKey]^}" />
+                <TextBox Grid.Column="2" Text="{Binding Value}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).ValueCaption^}" />
                 <Button Grid.Column="4" Classes="remove" Content="&#x2715;"
-                        AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyboardInputsField)DataContext).Strings[edit.delete]^}"
-                        Command="{Binding $parent[ItemsControl].((edit:KeyboardInputsField)DataContext).RemoveRowCommand}"
+                        AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.delete]^}"
+                        Command="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).RemoveRowCommand}"
                         CommandParameter="{Binding}" />
               </Grid>
             </DataTemplate>
@@ -105,42 +96,6 @@
                 </Grid>
                 <ItemsControl ItemsSource="{Binding Fields}" />
               </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Button HorizontalAlignment="Left" Command="{Binding AddRowCommand}" Content="{Binding Strings[edit.add]^}" />
-        <TextBlock Classes="wrong" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite"
-                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
-    </DataTemplate>
-
-    <DataTemplate DataType="edit:IndexesField">
-      <Grid Classes="field" ColumnDefinitions="180,12,*" RowDefinitions="Auto,Auto">
-        <TextBlock Classes="caption" Text="{Binding Caption^}" />
-        <TextBox Grid.Column="2" Classes="value" Text="{Binding Value}" AutomationProperties.Name="{Binding Caption^}" />
-        <TextBlock Grid.Row="1" Grid.Column="2" Classes="wrong" Text="{Binding Error}"
-                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </Grid>
-    </DataTemplate>
-
-    <DataTemplate DataType="edit:KeyboardFunctionsField">
-      <StackPanel Margin="0,8,0,14" Spacing="6">
-        <TextBlock Classes="caption" FontWeight="SemiBold" Text="{Binding Caption^}" />
-        <Grid ColumnDefinitions="120,8,180">
-          <TextBlock Classes="caption" Text="{Binding Strings[edit.keyboardKey]^}" />
-          <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Strings[edit.functionName]^}" />
-        </Grid>
-        <ItemsControl ItemsSource="{Binding Rows}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="edit:KeyboardFunctionRow">
-              <Grid ColumnDefinitions="120,8,180,8,Auto" Margin="0,0,0,6">
-                <TextBox Text="{Binding Key}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyboardFunctionsField)DataContext).Strings[edit.keyboardKey]^}" />
-                <TextBox Grid.Column="2" Text="{Binding Name}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyboardFunctionsField)DataContext).Strings[edit.functionName]^}" />
-                <Button Grid.Column="4" Classes="remove" Content="&#x2715;"
-                        AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyboardFunctionsField)DataContext).Strings[edit.delete]^}"
-                        Command="{Binding $parent[ItemsControl].((edit:KeyboardFunctionsField)DataContext).RemoveRowCommand}"
-                        CommandParameter="{Binding}" />
-              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

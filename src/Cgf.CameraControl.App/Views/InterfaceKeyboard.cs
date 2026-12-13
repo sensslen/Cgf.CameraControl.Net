@@ -43,12 +43,27 @@ public sealed class InterfaceKeyboard
             return true;
         }
 
+        var matchedButton = false;
         foreach (var button in target.Buttons.Where(button => button.Key == key))
         {
+            matchedButton = true;
             button.IsHeld = true;
             if (button.Command.CanExecute(null))
             {
                 button.Command.Execute(null);
+            }
+        }
+
+        if (!matchedButton && target.Keys.FunctionKeys is { } functionKeys && functionKeys.TryGetValue(key, out var name))
+        {
+            var button = target.Functions.FirstOrDefault(b => b.Label == name);
+            if (button is not null)
+            {
+                button.IsHeld = true;
+                if (button.Command.CanExecute(null))
+                {
+                    button.Command.Execute(null);
+                }
             }
         }
 
@@ -73,6 +88,15 @@ public sealed class InterfaceKeyboard
             button.IsHeld = false;
         }
 
+        if (target.Keys.FunctionKeys is { } functionKeys && functionKeys.TryGetValue(key, out var name))
+        {
+            var button = target.Functions.FirstOrDefault(b => b.Label == name);
+            if (button is not null)
+            {
+                button.IsHeld = false;
+            }
+        }
+
         Apply(target, surface);
         return true;
     }
@@ -95,6 +119,7 @@ public sealed class InterfaceKeyboard
 
     private static bool Binds(InterfaceViewModel target, Key key) =>
         target.Buttons.Any(button => button.Key == key)
+        || target.Keys.FunctionKeys?.ContainsKey(key) == true
         || target.Keys.ConnectionChange.ContainsKey(key)
         || Axes(target.Keys).Contains(key);
 

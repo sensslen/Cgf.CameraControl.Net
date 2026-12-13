@@ -27,6 +27,11 @@ public sealed record DirectionalConnectionChangeConfiguration : ConnectionChange
 {
     [JsonRequired]
     public IReadOnlyDictionary<int, IReadOnlyDictionary<ButtonDirection, int>> Directions { get; set; } = null!;
+
+    public IEnumerable<ValueProblem> Validate() =>
+        (Directions ?? new Dictionary<int, IReadOnlyDictionary<ButtonDirection, int>>())
+        .Where(pair => pair.Value is null)
+        .Select(pair => new ValueProblem($"connectionChange.directions.{pair.Key}", "expected an object, found null"));
 }
 
 /// specialFunctionDefinitionConfigurationSchema and its four refinements, plus scene recall.

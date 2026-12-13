@@ -11,12 +11,11 @@
     <TextBlock Text="{Binding FaceLabels}" TextWrapping="Wrap" />
     <TextBlock Text="{Binding Strings[edit.gamepadFixed]^}" TextWrapping="Wrap" />
     <ContentControl Content="{Binding ConnectionType}" />
-    <ContentControl Content="{Binding Modifier}" IsVisible="{Binding ShowsModifier}" />
+    <ContentControl Content="{Binding Modifier}" />
     <ContentControl Content="{Binding DirectOverride}" />
     <TextBlock Text="{Binding SelectionName}" FontWeight="SemiBold" />
     <ItemsControl ItemsSource="{Binding SelectionFields}" IsEnabled="{Binding CanEditSelection}" />
-    <TextBlock Text="{Binding Error}" TextWrapping="Wrap"
-               Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+    <TextBlock Classes="wrong" Text="{Binding Error}"
                AutomationProperties.LiveSetting="Polite"
                IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>

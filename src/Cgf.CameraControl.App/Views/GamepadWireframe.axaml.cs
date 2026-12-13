@@ -27,6 +27,8 @@ public enum GamepadEditableControl
 /// The pad as the application sees it: a silhouette with the live state laid over it, and beside it
 /// a legend that names each control under the symbol printed on it. Only the controls an interface
 /// reads are listed, and the rest are drawn faded, so the drawing says what the configuration does.
+/// When <see cref="IsEditing"/> is true, the legend is hidden and clickable buttons overlay the
+/// editable D-pad and face controls.
 public partial class GamepadWireframe : UserControl
 {
     public static readonly StyledProperty<bool> IsEditingProperty =
@@ -70,6 +72,9 @@ public partial class GamepadWireframe : UserControl
 
     /// The four directions in the order the view model lists them: up, down, left, right.
     private static readonly Vector[] Directions = [new(0, -1), new(0, 1), new(-1, 0), new(1, 0)];
+
+    internal static readonly string[] FaceSymbols = ["△", "×", "□", "○"];
+    internal static readonly string[] DPadArrows = ["↑", "↓", "←", "→"];
 
     /// The face buttons by position, in the same order, with the symbols a PlayStation pad prints.
     private static readonly string[] Symbols = ["triangle", "cross", "square", "circle"];
@@ -121,6 +126,8 @@ public partial class GamepadWireframe : UserControl
         _rightStick = Add(OnPad(StickGlyph(RightStickCentre, StickRing, letter: null)), StickGlyph(new Point(11, 11), 10, "R"));
         Pad.Children.Add(_leftKnob);
         Pad.Children.Add(_rightKnob);
+        Place(_leftKnob, LeftStickCentre, default);
+        Place(_rightKnob, RightStickCentre, default);
 
         AddEditorButtons();
 
@@ -146,9 +153,6 @@ public partial class GamepadWireframe : UserControl
         set => SetValue(SelectedControlProperty, value);
     }
 
-    /// Raised on every activation, including when the selected control is activated again.
-    public event EventHandler<GamepadEditableControl>? ControlActivated;
-
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -160,16 +164,10 @@ public partial class GamepadWireframe : UserControl
 
     private void AddEditorButtons()
     {
-        GamepadEditableControl[] dpad =
-            [GamepadEditableControl.DPadUp, GamepadEditableControl.DPadDown, GamepadEditableControl.DPadLeft, GamepadEditableControl.DPadRight];
-        GamepadEditableControl[] face =
-            [GamepadEditableControl.FaceUp, GamepadEditableControl.FaceDown, GamepadEditableControl.FaceLeft, GamepadEditableControl.FaceRight];
-        string[] dpadNames = ["D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →"];
-        string[] faceNames = ["△", "×", "□", "○"];
         for (var index = 0; index < Directions.Length; index++)
         {
-            AddEditorButton(dpad[index], DPadCentre + (Directions[index] * 15), 14, dpadNames[index]);
-            AddEditorButton(face[index], FaceCentre + (Directions[index] * 16), 18, faceNames[index]);
+            AddEditorButton((GamepadEditableControl)index, DPadCentre + (Directions[index] * 15), 14, $"D-pad {DPadArrows[index]}");
+            AddEditorButton((GamepadEditableControl)(index + 4), FaceCentre + (Directions[index] * 16), 18, FaceSymbols[index]);
         }
 
         UpdateEditorButtons();
@@ -182,11 +180,7 @@ public partial class GamepadWireframe : UserControl
         ToolTip.SetTip(button, name);
         Canvas.SetLeft(button, centre.X - (size / 2));
         Canvas.SetTop(button, centre.Y - (size / 2));
-        button.Click += (_, _) =>
-        {
-            SetCurrentValue(SelectedControlProperty, control);
-            ControlActivated?.Invoke(this, control);
-        };
+        button.Click += (_, _) => SetCurrentValue(SelectedControlProperty, control);
         _editButtons.Add(control, button);
         Pad.Children.Add(button);
     }

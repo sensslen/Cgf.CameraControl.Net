@@ -17,10 +17,12 @@ public sealed record InterfaceKeys(
     Key? ZoomOut,
     Key? FocusFar,
     Key? FocusNear,
-    IReadOnlyDictionary<Key, ButtonDirection> ConnectionChange)
+    IReadOnlyDictionary<Key, ButtonDirection> ConnectionChange,
+    IReadOnlyDictionary<Key, string>? FunctionKeys = null)
 {
     /// What a pad interface carries, because a pad is not driven from the window.
     public static InterfaceKeys None { get; } = new(
         null, null, null, null, null, null, null, null,
-        new Dictionary<Key, ButtonDirection>());
+        new Dictionary<Key, ButtonDirection>(),
+        new Dictionary<Key, string>());
 }

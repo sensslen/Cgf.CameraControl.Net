@@ -196,6 +196,13 @@ public sealed partial class InterfaceViewModel : ViewModelBase, IDisposable
                     () => config.EnableChangingProgram != false))),
         ];
 
+        var definedFunctions = config.Functions?.Keys.ToHashSet(StringComparer.Ordinal) ?? [];
+        var functionKeys = byFunction
+            .Select(entry => (Key: Parse(entry.Key), Name: entry.Value))
+            .Where(entry => entry.Key is not null && definedFunctions.Contains(entry.Name))
+            .GroupBy(entry => entry.Key!.Value)
+            .ToDictionary(group => group.Key, group => group.First().Name);
+
         Keys = new InterfaceKeys(
             Parse(config.Keys.Pan?.Left),
             Parse(config.Keys.Pan?.Right),
@@ -208,7 +215,9 @@ public sealed partial class InterfaceViewModel : ViewModelBase, IDisposable
             (config.Keys.ConnectionChange ?? new Dictionary<ButtonDirection, string>())
                 .Select(entry => (Direction: entry.Key, Key: Parse(entry.Value)))
                 .Where(entry => entry.Key is not null)
-                .ToDictionary(entry => entry.Key!.Value, entry => entry.Direction));
+                .GroupBy(entry => entry.Key!.Value)
+                .ToDictionary(group => group.Key, group => group.First().Direction),
+            functionKeys);
 
         Cut = new KeyButtonViewModel(
             Strings.Text("mixer.cut"),

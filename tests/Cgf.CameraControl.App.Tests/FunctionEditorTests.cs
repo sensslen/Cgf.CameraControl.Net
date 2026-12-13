@@ -1,6 +1,7 @@
 using Cgf.CameraControl.App.Configuration;
 using Cgf.CameraControl.App.Editing;
 using Cgf.CameraControl.App.Localization;
+using Cgf.CameraControl.App.Views;
 using Cgf.CameraControl.Core.Configuration;
 using Cgf.CameraControl.Core.VideoMixer.Passthrough;
 using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared;
@@ -33,7 +34,7 @@ public class FunctionEditorTests
                     Number(row, "index").Value = "7";
                     break;
                 case "macroLoop":
-                    row.Fields.OfType<IndexesField>().Single().Value = "1, 3, 5";
+                    Text(row, "indexes").Value = "1, 3, 5";
                     break;
                 case "macroToggle":
                     Number(row, "indexOn").Value = "8";
@@ -43,7 +44,7 @@ public class FunctionEditorTests
                     Number(row, "condition.selection").Value = "3";
                     break;
                 case "scene":
-                    row.Fields.OfType<TextField>().Single().Value = "wide";
+                    Text(row, "name").Value = "wide";
                     break;
             }
 
@@ -51,12 +52,38 @@ public class FunctionEditorTests
             var loaded = ConfigLoader.Load(ConfigWriter.Write(draft.ToConfig()), out var issues);
             Assert.Empty(issues);
             var result = Assert.IsAssignableFrom<ControlInterfaceConfiguration>(Assert.Single(loaded.Interfaces));
-            Assert.Single(result.Functions!);
-            Assert.Equal(type, Assert.Single(functions.Rows).Fields.OfType<ChoiceField>().First().Value);
+            Assert.NotNull(result.Functions);
+            var function = Assert.Single(result.Functions).Value;
+            switch (type)
+            {
+                case "key":
+                    Assert.Equal(7, Assert.IsType<KeySpecialFunctionConfiguration>(function).Index);
+                    break;
+                case "connectionChange":
+                    Assert.Equal(7, Assert.IsType<ConnectionChangeSpecialFunctionConfiguration>(function).Index);
+                    break;
+                case "macroLoop":
+                    Assert.Equal([1, 3, 5], Assert.IsType<MacroLoopSpecialFunctionConfiguration>(function).Indexes);
+                    break;
+                case "macroToggle":
+                    var toggle = Assert.IsType<MacroToggleSpecialFunctionConfiguration>(function);
+                    Assert.Equal(8, toggle.IndexOn);
+                    Assert.Equal(9, toggle.IndexOff);
+                    var aux = Assert.IsType<AuxSelectionConditionConfiguration>(toggle.Condition);
+                    Assert.Equal(2, aux.Aux);
+                    Assert.Equal(3, aux.Selection);
+                    break;
+                case "scene":
+                    Assert.Equal("wide", Assert.IsType<SceneSpecialFunctionConfiguration>(function).Name);
+                    break;
+            }
+
             Assert.Equal(ConfigWriter.Write(draft.ToConfig()), ConfigWriter.Write(loaded));
 
             functions.RemoveRowCommand.Execute(row);
-            Assert.Empty(Assert.IsAssignableFrom<ControlInterfaceConfiguration>(draft.ToConfig().Interfaces[0]).Functions!);
+            var afterRemove = Assert.IsAssignableFrom<ControlInterfaceConfiguration>(draft.ToConfig().Interfaces[0]);
+            Assert.NotNull(afterRemove.Functions);
+            Assert.Empty(afterRemove.Functions);
         }
     }
 
@@ -64,6 +91,7 @@ public class FunctionEditorTests
     public void InvalidNamesParametersAndKeyboardBindingsBlockSaving()
     {
         var draft = Draft(new KeyboardConfiguration());
+        var entry = draft.Interfaces[0];
         var functions = Functions(draft);
         functions.AddRowCommand.Execute(null);
         functions.AddRowCommand.Execute(null);
@@ -74,15 +102,17 @@ public class FunctionEditorTests
         second.Name = "other";
         Number(first, "index").Value = "0";
         Assert.False(draft.CanSave);
+        Assert.NotNull(Number(first, "index").Error);
+        Assert.Empty(entry.Refusals);
         Number(first, "index").Value = "bad";
         Assert.False(draft.CanSave);
         Number(first, "index").Value = "1";
         Choice(first, "type").Value = "macroLoop";
-        first.Fields.OfType<IndexesField>().Single().Value = "1, nope";
+        Text(first, "indexes").Value = "1, nope";
         Assert.False(draft.CanSave);
-        first.Fields.OfType<IndexesField>().Single().Value = "1, -1";
+        Text(first, "indexes").Value = "1, -1";
         Assert.False(draft.CanSave);
-        first.Fields.OfType<IndexesField>().Single().Value = "1, 2";
+        Text(first, "indexes").Value = "1, 2";
         Assert.True(draft.CanSave);
         Choice(first, "type").Value = "macroToggle";
         Number(first, "indexOn").Value = "-1";
@@ -94,18 +124,24 @@ public class FunctionEditorTests
         Number(first, "condition.selection").Value = "0";
         Choice(first, "type").Value = "scene";
         Assert.False(draft.CanSave);
-        first.Fields.OfType<TextField>().Single().Value = "wide";
+        Assert.NotNull(Text(first, "name").Error);
+        Assert.Empty(entry.Refusals);
+        Text(first, "name").Value = "wide";
         Assert.True(draft.CanSave);
 
-        var bindings = draft.Interfaces[0].Fields.OfType<KeyboardFunctionsField>().Single();
+        var bindings = entry.Fields.OfType<KeyboardFunctionsField>().Single();
         bindings.AddRowCommand.Execute(null);
         var binding = Assert.Single(bindings.Rows);
         binding.Key = "not-a-key";
-        binding.Name = first.Name;
+        binding.Value = first.Name;
+        Assert.False(draft.CanSave);
+        binding.Key = "1";
+        Assert.False(draft.CanSave);
+        binding.Key = "None";
         Assert.False(draft.CanSave);
         binding.Key = "F1";
         Assert.True(draft.CanSave);
-        binding.Name = "missing";
+        binding.Value = "missing";
         Assert.False(draft.CanSave);
     }
 
@@ -174,30 +210,37 @@ public class FunctionEditorTests
         var draft = Draft(keyboard);
         var before = draft.ToConfig();
         var entry = draft.Interfaces[0];
-        entry.Fields.OfType<KeyboardKeyField>().Single(field => field.Key == "keys.pan.left").Value = "Left";
+        entry.Fields.OfType<TextField>().Single(field => field.Key == "keys.pan.left").Value = "Left";
         var inputs = entry.Fields.OfType<KeyboardInputsField>().Single();
         inputs.AddRowCommand.Execute(null);
         var input = Assert.Single(inputs.Rows);
         input.Key = "D1";
-        input.Input = "2";
+        input.Value = "2";
         var row = Assert.Single(Functions(draft).Rows);
         row.Name = "close";
 
         var current = Assert.IsType<KeyboardConfiguration>(draft.ToConfig().Interfaces[0]);
-        Assert.Equal("Left", current.Keys.Pan!.Left);
-        Assert.Equal(2, current.Keys.Input!["D1"]);
-        Assert.Equal("close", current.Keys.Function!["F1"]);
-        Assert.Equal("close", Assert.Single(entry.Fields.OfType<KeyboardFunctionsField>().Single().Rows).Name);
+        Assert.NotNull(current.Keys.Pan);
+        Assert.NotNull(current.Keys.Input);
+        Assert.NotNull(current.Keys.Function);
+        Assert.Equal("Left", current.Keys.Pan.Left);
+        Assert.Equal(2, current.Keys.Input["D1"]);
+        Assert.Equal("close", current.Keys.Function["F1"]);
+        Assert.Equal("close", Assert.Single(entry.Fields.OfType<KeyboardFunctionsField>().Single().Rows).Value);
         foreach (var old in new[] { keyboard, Assert.IsType<KeyboardConfiguration>(before.Interfaces[0]) })
         {
-            Assert.Equal("A", old.Keys.Pan!.Left);
-            Assert.Equal("wide", old.Keys.Function!["F1"]);
+            Assert.NotNull(old.Keys.Pan);
+            Assert.NotNull(old.Keys.Function);
+            Assert.Equal("A", old.Keys.Pan.Left);
+            Assert.Equal("wide", old.Keys.Function["F1"]);
             Assert.Null(old.Keys.Input);
         }
 
         Functions(draft).RemoveRowCommand.Execute(row);
         Assert.Empty(entry.Fields.OfType<KeyboardFunctionsField>().Single().Rows);
-        Assert.Empty(Assert.IsType<KeyboardConfiguration>(draft.ToConfig().Interfaces[0]).Keys.Function!);
+        var afterRemove = Assert.IsType<KeyboardConfiguration>(draft.ToConfig().Interfaces[0]);
+        Assert.NotNull(afterRemove.Keys.Function);
+        Assert.Empty(afterRemove.Keys.Function);
         Assert.True(draft.CanSave);
     }
 
@@ -244,12 +287,15 @@ public class FunctionEditorTests
         Assert.Equal(2, Assert.IsType<KeySpecialFunctionConfiguration>(result.Functions[swap ? "A" : "C"]).Index);
         if (result is KeyboardConfiguration keys)
         {
-            Assert.Equal("B", keys.Keys.Function!["F1"]);
+            Assert.NotNull(keys.Keys.Function);
+            Assert.Equal("B", keys.Keys.Function["F1"]);
             Assert.Equal(swap ? "A" : "C", keys.Keys.Function["F2"]);
             var rows = draft.Interfaces[0].Fields.OfType<KeyboardFunctionsField>().Single().Rows;
-            Assert.Equal("B", rows[0].Name);
-            Assert.Equal(swap ? "A" : "C", rows[1].Name);
-            Assert.Equal("A", Assert.IsType<KeyboardConfiguration>(snapshot.Interfaces[0]).Keys.Function!["F1"]);
+            Assert.Equal("B", rows[0].Value);
+            Assert.Equal(swap ? "A" : "C", rows[1].Value);
+            var snapshotFunctions = Assert.IsType<KeyboardConfiguration>(snapshot.Interfaces[0]).Keys.Function;
+            Assert.NotNull(snapshotFunctions);
+            Assert.Equal("A", snapshotFunctions["F1"]);
         }
         else
         {
@@ -333,36 +379,147 @@ public class FunctionEditorTests
     }
 
     [Fact]
-    public void AllKeyboardActionsCanBeEditedAndInvalidKeysBlockSaving()
+    public void AllKeyboardActionsCanBeEditedAndInvalidOrDuplicateKeysBlockSaving()
     {
         var draft = Draft(new KeyboardConfiguration());
         var entry = draft.Interfaces[0];
-        foreach (var field in entry.Fields.OfType<KeyboardKeyField>())
+        var keyFields = entry.Fields.OfType<TextField>().Where(field => field.Key.StartsWith("keys.", StringComparison.Ordinal)).ToList();
+        var keys = new[] { "A", "D", "W", "S", "E", "Q", "R", "F", "Up", "Down", "Left", "Right", "Space", "Return" };
+        Assert.Equal(keys.Length, keyFields.Count);
+        for (var i = 0; i < keys.Length; i++)
         {
-            field.Value = "F1";
+            keyFields[i].Value = keys[i];
         }
 
         var keyboard = Assert.IsType<KeyboardConfiguration>(draft.ToConfig().Interfaces[0]);
-        Assert.Equal("F1", keyboard.Keys.Pan!.Left);
-        Assert.Equal("F1", keyboard.Keys.Pan.Right);
-        Assert.Equal("F1", keyboard.Keys.Tilt!.Up);
-        Assert.Equal("F1", keyboard.Keys.Tilt.Down);
-        Assert.Equal("F1", keyboard.Keys.Zoom!.In);
-        Assert.Equal("F1", keyboard.Keys.Zoom.Out);
-        Assert.Equal("F1", keyboard.Keys.Focus!.Near);
-        Assert.Equal("F1", keyboard.Keys.Focus.Far);
-        Assert.Equal(4, keyboard.Keys.ConnectionChange!.Count);
-        Assert.All(keyboard.Keys.ConnectionChange.Values, key => Assert.Equal("F1", key));
-        Assert.Equal("F1", keyboard.Keys.Cut);
-        Assert.Equal("F1", keyboard.Keys.Auto);
+        Assert.NotNull(keyboard.Keys.Pan);
+        Assert.NotNull(keyboard.Keys.Tilt);
+        Assert.NotNull(keyboard.Keys.Zoom);
+        Assert.NotNull(keyboard.Keys.Focus);
+        Assert.NotNull(keyboard.Keys.ConnectionChange);
+        Assert.Equal("A", keyboard.Keys.Pan.Left);
+        Assert.Equal("D", keyboard.Keys.Pan.Right);
+        Assert.Equal("W", keyboard.Keys.Tilt.Up);
+        Assert.Equal("S", keyboard.Keys.Tilt.Down);
+        Assert.Equal("E", keyboard.Keys.Zoom.In);
+        Assert.Equal("Q", keyboard.Keys.Zoom.Out);
+        Assert.Equal("R", keyboard.Keys.Focus.Near);
+        Assert.Equal("F", keyboard.Keys.Focus.Far);
+        Assert.Equal("Up", keyboard.Keys.ConnectionChange[ButtonDirection.Up]);
+        Assert.Equal("Down", keyboard.Keys.ConnectionChange[ButtonDirection.Down]);
+        Assert.Equal("Left", keyboard.Keys.ConnectionChange[ButtonDirection.Left]);
+        Assert.Equal("Right", keyboard.Keys.ConnectionChange[ButtonDirection.Right]);
+        Assert.Equal("Space", keyboard.Keys.Cut);
+        Assert.Equal("Return", keyboard.Keys.Auto);
         Assert.True(draft.CanSave);
-        var select = entry.Fields.OfType<KeyboardKeyField>().Single(field => field.Key == "keys.connectionChange.Up");
-        select.Value = "not-a-key";
+
+        var selectUp = keyFields.Single(field => field.Key == "keys.connectionChange.Up");
+        var selectDown = keyFields.Single(field => field.Key == "keys.connectionChange.Down");
+        selectUp.Value = "Enter";
+        selectDown.Value = "Return";
         Assert.False(draft.CanSave);
-        select.Value = string.Empty;
+        Assert.NotNull(selectUp.Error);
+        Assert.NotNull(selectDown.Error);
+
+        selectDown.Value = "Down";
         Assert.True(draft.CanSave);
-        Assert.DoesNotContain(ButtonDirection.Up,
-            Assert.IsType<KeyboardConfiguration>(draft.ToConfig().Interfaces[0]).Keys.ConnectionChange!.Keys);
+
+        selectUp.Value = "1";
+        Assert.False(draft.CanSave);
+        selectUp.Value = string.Empty;
+        Assert.True(draft.CanSave);
+        var updated = Assert.IsType<KeyboardConfiguration>(draft.ToConfig().Interfaces[0]);
+        Assert.NotNull(updated.Keys.ConnectionChange);
+        Assert.DoesNotContain(ButtonDirection.Up, updated.Keys.ConnectionChange.Keys);
+
+        var inputs = entry.Fields.OfType<KeyboardInputsField>().Single();
+        inputs.AddRowCommand.Execute(null);
+        inputs.AddRowCommand.Execute(null);
+        inputs.Rows[0].Key = "D1";
+        inputs.Rows[0].Value = "1";
+        inputs.Rows[1].Key = "d1";
+        inputs.Rows[1].Value = "2";
+        Assert.False(draft.CanSave);
+        inputs.Rows[1].Key = "D2";
+        inputs.Rows[1].Value = "-1";
+        Assert.False(draft.CanSave);
+        inputs.Rows[1].Value = "2";
+        Assert.True(draft.CanSave);
+    }
+
+    [Fact]
+    public void DirectionalValidationRejectsNullSourceMapsAndEditorPreservesEmptyMaps()
+    {
+        var invalid = new GamepadConfiguration
+        {
+            Instance = 1,
+            VideoMixer = 1,
+            ConnectionChange = new DirectionalConnectionChangeConfiguration
+            {
+                Directions = new Dictionary<int, IReadOnlyDictionary<ButtonDirection, int>>
+                {
+                    [1] = new Dictionary<ButtonDirection, int> { [ButtonDirection.Right] = 2 },
+                    [2] = null!,
+                },
+            },
+        };
+        Assert.Contains(invalid.Validate(), problem => problem.Path == "connectionChange.directions.2");
+
+        var valid = new GamepadConfiguration
+        {
+            Instance = 1,
+            VideoMixer = 1,
+            ConnectionChange = new DirectionalConnectionChangeConfiguration
+            {
+                Directions = new Dictionary<int, IReadOnlyDictionary<ButtonDirection, int>>
+                {
+                    [5] = new Dictionary<ButtonDirection, int>(),
+                    [2] = new Dictionary<ButtonDirection, int> { [ButtonDirection.Right] = 3 },
+                },
+            },
+        };
+        var draft = EntryDraft.Interface(new Localizer(), valid);
+        var bindings = Assert.Single(draft.Fields.OfType<GamepadBindingsField>());
+        bindings.SelectedControl = GamepadEditableControl.DPadUp;
+        var map = Assert.Single(bindings.SelectionFields.OfType<MapField>());
+        map.AddRowCommand.Execute(null);
+        map.Rows[0].Key = "2";
+        map.Rows[0].Value = "4";
+
+        var saved = Assert.IsType<DirectionalConnectionChangeConfiguration>(
+            Assert.IsType<GamepadConfiguration>(draft.ToEntry()).ConnectionChange);
+        Assert.True(saved.Directions.ContainsKey(5));
+        Assert.Empty(saved.Directions[5]);
+        Assert.Equal(4, saved.Directions[2][ButtonDirection.Up]);
+    }
+
+    [Fact]
+    public void FacePickerUsesOrdinalMatchingAndShowsInheritedBindings()
+    {
+        var pad = new GamepadConfiguration
+        {
+            Instance = 1,
+            VideoMixer = 1,
+            Functions = new Dictionary<string, SpecialFunctionConfiguration>
+            {
+                ["Wide"] = new KeySpecialFunctionConfiguration { Index = 1 },
+                ["wide"] = new KeySpecialFunctionConfiguration { Index = 2 },
+            },
+            Pad = new PadBindings
+            {
+                Default = new Dictionary<ButtonDirection, string> { [ButtonDirection.Up] = "wide" },
+            },
+        };
+        var draft = EntryDraft.Interface(new Localizer(), pad);
+        var bindings = Assert.Single(draft.Fields.OfType<GamepadBindingsField>());
+        bindings.SelectedControl = GamepadEditableControl.FaceUp;
+        var choice = Assert.Single(bindings.SelectionFields.OfType<ChoiceField>());
+        Assert.Equal("wide", choice.SelectedOption?.Value);
+
+        bindings.Modifier.Value = "alt";
+        Assert.Contains("△: wide (default)", bindings.FaceLabels, StringComparison.Ordinal);
+        var altChoice = Assert.Single(bindings.SelectionFields.OfType<ChoiceField>());
+        Assert.Equal("edit.inherited", altChoice.Items[0].CaptionKey);
     }
 
     private static ConfigDraft Draft(ControlInterfaceConfiguration control)
@@ -377,4 +534,6 @@ public class FunctionEditorTests
     private static ChoiceField Choice(FunctionRow row, string key) => row.Fields.OfType<ChoiceField>().Single(field => field.Key == key);
 
     private static NumberField Number(FunctionRow row, string key) => row.Fields.OfType<NumberField>().Single(field => field.Key == key);
+
+    private static TextField Text(FunctionRow row, string key) => row.Fields.OfType<TextField>().Single(field => field.Key == key);
 }

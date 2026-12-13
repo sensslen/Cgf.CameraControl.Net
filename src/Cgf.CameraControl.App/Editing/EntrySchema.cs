@@ -137,6 +137,7 @@ internal static class EntrySchema
             pad.SupportsHid ? Names(names) : [Name(GamepadBackend.Sdl, names)],
             () => Name(pad.Backend ?? GamepadBackend.Sdl, names),
             value => pad.Backend = Parse(value, names));
+        var bindings = new GamepadBindingsField(strings, pad);
         return
         [
             backend,
@@ -148,42 +149,66 @@ internal static class EntrySchema
             new FractionField(strings, "deadzone", "edit.deadzone",
                 () => pad.Deadzone ?? GamepadConfiguration.DefaultDeadzone, value => pad.Deadzone = value),
             new SwitchField(strings, "rumble", "edit.rumble", () => pad.Rumble ?? true, value => pad.Rumble = value),
-            new FunctionsField(strings, pad),
-            new GamepadBindingsField(strings, pad),
+            new FunctionsField(strings, pad, bindings.Rename, bindings.RefreshFunctions),
+            bindings,
         ];
     }
 
     private static IReadOnlyList<Field> Keyboard(ILocalizer strings, KeyboardConfiguration keyboard)
     {
         var bindings = new KeyboardFunctionsField(strings, keyboard);
+        var directions = new List<TextField>(4);
+        var directionFields = new[]
+        {
+            (ButtonDirection.Up, "edit.selectUp"),
+            (ButtonDirection.Down, "edit.selectDown"),
+            (ButtonDirection.Left, "edit.selectLeft"),
+            (ButtonDirection.Right, "edit.selectRight"),
+        };
+        foreach (var (direction, label) in directionFields)
+        {
+            directions.Add(Direction(strings, keyboard, direction, label, directions));
+        }
+
+        foreach (var field in directions)
+        {
+            field.Edited += (_, _) =>
+            {
+                foreach (var other in directions)
+                {
+                    if (!ReferenceEquals(other, field))
+                    {
+                        other.Validate();
+                    }
+                }
+            };
+        }
+
         return
         [
             VideoMixer(strings, keyboard),
             CameraMap(strings, keyboard),
             EnableChangingProgram(strings, keyboard),
-            new KeyboardKeyField(strings, "keys.pan.left", "edit.panLeft", () => keyboard.Keys.Pan?.Left,
+            KeyField(strings, "keys.pan.left", "edit.panLeft", () => keyboard.Keys.Pan?.Left,
                 value => keyboard.Keys = keyboard.Keys with { Pan = (keyboard.Keys.Pan ?? new()) with { Left = value } }),
-            new KeyboardKeyField(strings, "keys.pan.right", "edit.panRight", () => keyboard.Keys.Pan?.Right,
+            KeyField(strings, "keys.pan.right", "edit.panRight", () => keyboard.Keys.Pan?.Right,
                 value => keyboard.Keys = keyboard.Keys with { Pan = (keyboard.Keys.Pan ?? new()) with { Right = value } }),
-            new KeyboardKeyField(strings, "keys.tilt.up", "edit.tiltUp", () => keyboard.Keys.Tilt?.Up,
+            KeyField(strings, "keys.tilt.up", "edit.tiltUp", () => keyboard.Keys.Tilt?.Up,
                 value => keyboard.Keys = keyboard.Keys with { Tilt = (keyboard.Keys.Tilt ?? new()) with { Up = value } }),
-            new KeyboardKeyField(strings, "keys.tilt.down", "edit.tiltDown", () => keyboard.Keys.Tilt?.Down,
+            KeyField(strings, "keys.tilt.down", "edit.tiltDown", () => keyboard.Keys.Tilt?.Down,
                 value => keyboard.Keys = keyboard.Keys with { Tilt = (keyboard.Keys.Tilt ?? new()) with { Down = value } }),
-            new KeyboardKeyField(strings, "keys.zoom.in", "edit.zoomIn", () => keyboard.Keys.Zoom?.In,
+            KeyField(strings, "keys.zoom.in", "edit.zoomIn", () => keyboard.Keys.Zoom?.In,
                 value => keyboard.Keys = keyboard.Keys with { Zoom = (keyboard.Keys.Zoom ?? new()) with { In = value } }),
-            new KeyboardKeyField(strings, "keys.zoom.out", "edit.zoomOut", () => keyboard.Keys.Zoom?.Out,
+            KeyField(strings, "keys.zoom.out", "edit.zoomOut", () => keyboard.Keys.Zoom?.Out,
                 value => keyboard.Keys = keyboard.Keys with { Zoom = (keyboard.Keys.Zoom ?? new()) with { Out = value } }),
-            new KeyboardKeyField(strings, "keys.focus.near", "edit.focusNear", () => keyboard.Keys.Focus?.Near,
+            KeyField(strings, "keys.focus.near", "edit.focusNear", () => keyboard.Keys.Focus?.Near,
                 value => keyboard.Keys = keyboard.Keys with { Focus = (keyboard.Keys.Focus ?? new()) with { Near = value } }),
-            new KeyboardKeyField(strings, "keys.focus.far", "edit.focusFar", () => keyboard.Keys.Focus?.Far,
+            KeyField(strings, "keys.focus.far", "edit.focusFar", () => keyboard.Keys.Focus?.Far,
                 value => keyboard.Keys = keyboard.Keys with { Focus = (keyboard.Keys.Focus ?? new()) with { Far = value } }),
-            Direction(strings, keyboard, ButtonDirection.Up, "edit.selectUp"),
-            Direction(strings, keyboard, ButtonDirection.Down, "edit.selectDown"),
-            Direction(strings, keyboard, ButtonDirection.Left, "edit.selectLeft"),
-            Direction(strings, keyboard, ButtonDirection.Right, "edit.selectRight"),
-            new KeyboardKeyField(strings, "keys.cut", "edit.cutKey", () => keyboard.Keys.Cut,
+            .. directions,
+            KeyField(strings, "keys.cut", "edit.cutKey", () => keyboard.Keys.Cut,
                 value => keyboard.Keys = keyboard.Keys with { Cut = value }),
-            new KeyboardKeyField(strings, "keys.auto", "edit.autoKey", () => keyboard.Keys.Auto,
+            KeyField(strings, "keys.auto", "edit.autoKey", () => keyboard.Keys.Auto,
                 value => keyboard.Keys = keyboard.Keys with { Auto = value }),
             new KeyboardInputsField(strings, keyboard),
             new FunctionsField(strings, keyboard, bindings.Rename),
@@ -191,8 +216,19 @@ internal static class EntrySchema
         ];
     }
 
-    private static KeyboardKeyField Direction(ILocalizer strings, KeyboardConfiguration keyboard, ButtonDirection direction, string label) =>
-        new(strings, $"keys.connectionChange.{direction}", label,
+    private static TextField KeyField(ILocalizer strings, string key, string label, Func<string?> read, Action<string?> write) =>
+        new(strings, key, label, read, write,
+            validate: value => value.Length == 0 || KeyboardKeyValidation.ValidKey(value) ? null : strings.Text("edit.keyRequired"));
+
+    private static TextField Direction(
+        ILocalizer strings,
+        KeyboardConfiguration keyboard,
+        ButtonDirection direction,
+        string label,
+        List<TextField> allDirections)
+    {
+        TextField? self = null;
+        self = new TextField(strings, $"keys.connectionChange.{direction}", label,
             () => keyboard.Keys.ConnectionChange?.GetValueOrDefault(direction),
             value =>
             {
@@ -207,7 +243,26 @@ internal static class EntrySchema
                 }
 
                 keyboard.Keys = keyboard.Keys with { ConnectionChange = map };
+            },
+            validate: value =>
+            {
+                if (value.Length == 0)
+                {
+                    return null;
+                }
+
+                var parsed = KeyboardKeyValidation.ParseKey(value);
+                if (parsed is null)
+                {
+                    return strings.Text("edit.keyRequired");
+                }
+
+                return allDirections.Any(other => !ReferenceEquals(other, self) && KeyboardKeyValidation.ParseKey(other.Value) == parsed)
+                    ? strings.Text("edit.keyDuplicate")
+                    : null;
             });
+        return self;
+    }
 
     private static NumberField VideoMixer(ILocalizer strings, ControlInterfaceConfiguration control) =>
         new(strings, "videoMixer", "edit.videoMixer", required: true,
