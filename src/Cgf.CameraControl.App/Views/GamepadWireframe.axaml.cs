@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Cgf.CameraControl.App.ViewModels;
@@ -10,11 +12,30 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Cgf.CameraControl.App.Views;
 
+public enum GamepadEditableControl
+{
+    DPadUp,
+    DPadDown,
+    DPadLeft,
+    DPadRight,
+    FaceUp,
+    FaceDown,
+    FaceLeft,
+    FaceRight,
+}
+
 /// The pad as the application sees it: a silhouette with the live state laid over it, and beside it
 /// a legend that names each control under the symbol printed on it. Only the controls an interface
 /// reads are listed, and the rest are drawn faded, so the drawing says what the configuration does.
 public partial class GamepadWireframe : UserControl
 {
+    public static readonly StyledProperty<bool> IsEditingProperty =
+        AvaloniaProperty.Register<GamepadWireframe, bool>(nameof(IsEditing));
+
+    public static readonly StyledProperty<GamepadEditableControl?> SelectedControlProperty =
+        AvaloniaProperty.Register<GamepadWireframe, GamepadEditableControl?>(
+            nameof(SelectedControl), defaultBindingMode: BindingMode.TwoWay);
+
     /// How far a knob travels at full deflection, in the drawing's own coordinates. It keeps the
     /// knob inside its ring, as a real stick stays in its well.
     private const double Travel = 9;
@@ -69,6 +90,7 @@ public partial class GamepadWireframe : UserControl
     private readonly Part _rightStick;
     private readonly Path _leftKnob = Knob();
     private readonly Path _rightKnob = Knob();
+    private readonly Dictionary<GamepadEditableControl, Button> _editButtons = [];
 
     private InterfaceViewModel? _model;
 
@@ -100,6 +122,8 @@ public partial class GamepadWireframe : UserControl
         Pad.Children.Add(_leftKnob);
         Pad.Children.Add(_rightKnob);
 
+        AddEditorButtons();
+
         // The order a reader scans the legend in: what moves the camera, then what picks it, then
         // what the buttons do, then the held modifiers and the transitions. Each cluster is read
         // clockwise from the top.
@@ -107,6 +131,77 @@ public partial class GamepadWireframe : UserControl
                      .Concat([_leftShoulder, _leftTrigger, _rightShoulder, _rightTrigger]))
         {
             Legend.Children.Add(part.Row);
+        }
+    }
+
+    public bool IsEditing
+    {
+        get => GetValue(IsEditingProperty);
+        set => SetValue(IsEditingProperty, value);
+    }
+
+    public GamepadEditableControl? SelectedControl
+    {
+        get => GetValue(SelectedControlProperty);
+        set => SetValue(SelectedControlProperty, value);
+    }
+
+    /// Raised on every activation, including when the selected control is activated again.
+    public event EventHandler<GamepadEditableControl>? ControlActivated;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsEditingProperty || change.Property == SelectedControlProperty)
+        {
+            UpdateEditorButtons();
+        }
+    }
+
+    private void AddEditorButtons()
+    {
+        GamepadEditableControl[] dpad =
+            [GamepadEditableControl.DPadUp, GamepadEditableControl.DPadDown, GamepadEditableControl.DPadLeft, GamepadEditableControl.DPadRight];
+        GamepadEditableControl[] face =
+            [GamepadEditableControl.FaceUp, GamepadEditableControl.FaceDown, GamepadEditableControl.FaceLeft, GamepadEditableControl.FaceRight];
+        string[] dpadNames = ["D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →"];
+        string[] faceNames = ["△", "×", "□", "○"];
+        for (var index = 0; index < Directions.Length; index++)
+        {
+            AddEditorButton(dpad[index], DPadCentre + (Directions[index] * 15), 14, dpadNames[index]);
+            AddEditorButton(face[index], FaceCentre + (Directions[index] * 16), 18, faceNames[index]);
+        }
+
+        UpdateEditorButtons();
+    }
+
+    private void AddEditorButton(GamepadEditableControl control, Point centre, double size, string name)
+    {
+        var button = new Button { Width = size, Height = size, Classes = { "pad-editor" } };
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, name);
+        Canvas.SetLeft(button, centre.X - (size / 2));
+        Canvas.SetTop(button, centre.Y - (size / 2));
+        button.Click += (_, _) =>
+        {
+            SetCurrentValue(SelectedControlProperty, control);
+            ControlActivated?.Invoke(this, control);
+        };
+        _editButtons.Add(control, button);
+        Pad.Children.Add(button);
+    }
+
+    private void UpdateEditorButtons()
+    {
+        if (LegendScroller is not null)
+        {
+            LegendScroller.IsVisible = !IsEditing;
+        }
+
+        foreach (var (control, button) in _editButtons)
+        {
+            button.IsVisible = IsEditing;
+            button.Classes.Set("selected", control == SelectedControl);
         }
     }
 

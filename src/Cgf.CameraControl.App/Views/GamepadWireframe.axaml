@@ -155,6 +155,22 @@
     <Style Selector="Border.row > StackPanel > TextBlock">
       <Setter Property="FontSize" Value="12" />
     </Style>
+    <Style Selector="Button.pad-editor">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource PadLit}"
+                  BorderThickness="0" CornerRadius="20" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.pad-editor:pointerover /template/ Border">
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.pad-editor.selected /template/ Border, Button.pad-editor:focus-visible /template/ Border">
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
   </UserControl.Styles>
 
   <Grid ColumnDefinitions="3*,Auto" Margin="12">
@@ -164,7 +180,7 @@
       <Canvas Name="Pad" Width="360" Height="216" />
     </Viewbox>
 
-    <ScrollViewer Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0"
+    <ScrollViewer Name="LegendScroller" Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0"
                   HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Name="Legend" Spacing="1" />
     </ScrollViewer>

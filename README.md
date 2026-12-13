@@ -76,7 +76,6 @@ Cameras and mixers disconnect during editing.
 
 Duplicate instances, missing required fields and undefined camera, mixer or function references
 block saving. Selecting a mixer input without a mapped camera is valid.
-Functions and bindings are kept as loaded, not edited in the form.
 [Invalid entries](docs/Configuration/Root.md#when-an-entry-is-wrong) have no form.
 The editor follows the selected language's reading direction.
 

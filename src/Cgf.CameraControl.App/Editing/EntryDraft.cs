@@ -86,7 +86,7 @@ public abstract partial class EntryDraft : ViewModelBase
 
     public bool HasFields => Fields.Count > 1;
 
-    /// What the record's rules refuse in a value no field shows, such as a function's index.
+    /// What the record's rules refuse outside the top-level fields.
     public IReadOnlyList<ValueProblem> Refusals { get; private set; } = [];
 
     public event EventHandler? Edited;
@@ -155,6 +155,14 @@ public abstract partial class EntryDraft : ViewModelBase
 
     private void OnFieldEdited(object? sender, EventArgs e)
     {
+        if (sender is FunctionsField)
+        {
+            foreach (var bindings in Fields.OfType<GamepadBindingsField>())
+            {
+                bindings.RefreshFunctions();
+            }
+        }
+
         // A rule can depend on another field, as the serial number does on the backend.
         CheckRules();
         Title = Describe();

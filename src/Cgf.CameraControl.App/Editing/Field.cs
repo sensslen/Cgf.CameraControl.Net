@@ -9,8 +9,7 @@ namespace Cgf.CameraControl.App.Editing;
 /// One property of one configuration record, read and written through the accessors it is given.
 ///
 /// A field reads its value from the record when it is built and writes back only when it is changed
-/// afterwards. Everything no field covers, the functions and the bindings among them, stays in the
-/// record untouched.
+/// afterwards. Everything no field covers stays in the record untouched.
 public abstract partial class Field(ILocalizer strings, string key, string label, string? placeholder = null)
     : ViewModelBase
 {
@@ -239,14 +238,16 @@ public sealed partial class ChoiceField : Field
         IReadOnlyList<string> options,
         Func<string> read,
         Action<string> write,
-        string? optionLabelPrefix = null)
+        string? optionLabelPrefix = null,
+        string? emptyOptionLabel = null)
         : base(strings, key, label)
     {
         _write = write;
         Options = options;
         Items = options.Select(value => new ChoiceOption(
             strings,
-            value, optionLabelPrefix is null ? null : $"{optionLabelPrefix}.{value}")).ToArray();
+            value, value.Length == 0 && emptyOptionLabel is not null
+                ? emptyOptionLabel : optionLabelPrefix is null ? null : $"{optionLabelPrefix}.{value}")).ToArray();
         Value = read();
         Ready();
     }
