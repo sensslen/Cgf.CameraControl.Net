@@ -62,7 +62,7 @@ Use **Import** there to open a JSON file before making changes.
 
 ![Desk overview with mixer inputs, cameras and scenes](docs/images/edit-mode.png)
 
-1. Use **+** on a device tile to add a camera, mixer or interface. Choose its type and fill in
+1. Select a **+ Add** tile for a camera, mixer or interface. Choose its type and fill in
    the settings. The sidebar shows device addresses and validation errors.
 2. Under **Signal routing**, choose **+ Input** on an interface and pick a camera. The editor
    assigns the first free input starting at 1. Select the interface to change the input or mixer.

@@ -261,6 +261,12 @@
       <Setter Property="BorderBrush" Value="#482887C9" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
+    <Style Selector="Button.addTile Border.addAction">
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style Selector="Button.route">
       <Setter Property="Background" Value="#142887C9" />
       <Setter Property="CornerRadius" Value="5" />
@@ -593,7 +599,10 @@
                   <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="{Binding Draft.Cameras.Count}" FontSize="26" FontWeight="SemiBold" />
-                      <TextBlock Grid.Column="1" Text="+" FontSize="22" />
+                      <Border Grid.Column="1" Classes="addAction">
+                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource AccentButtonForeground}"
+                                   Text="{Binding Strings[edit.add]^, StringFormat='+ {0}'}" />
+                      </Border>
                     </Grid>
                     <TextBlock Text="{Binding Strings[panel.cameras]^}" TextWrapping="Wrap" />
                   </StackPanel>
@@ -603,7 +612,10 @@
                   <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="{Binding Draft.Mixers.Count}" FontSize="26" FontWeight="SemiBold" />
-                      <TextBlock Grid.Column="1" Text="+" FontSize="22" />
+                      <Border Grid.Column="1" Classes="addAction">
+                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource AccentButtonForeground}"
+                                   Text="{Binding Strings[edit.add]^, StringFormat='+ {0}'}" />
+                      </Border>
                     </Grid>
                     <TextBlock Text="{Binding Strings[panel.mixers]^}" TextWrapping="Wrap" />
                   </StackPanel>
@@ -613,7 +625,10 @@
                   <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="{Binding Draft.Interfaces.Count}" FontSize="26" FontWeight="SemiBold" />
-                      <TextBlock Grid.Column="1" Text="+" FontSize="22" />
+                      <Border Grid.Column="1" Classes="addAction">
+                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource AccentButtonForeground}"
+                                   Text="{Binding Strings[edit.add]^, StringFormat='+ {0}'}" />
+                      </Border>
                     </Grid>
                     <TextBlock Text="{Binding Strings[panel.interfaces]^}" TextWrapping="Wrap" />
                   </StackPanel>
