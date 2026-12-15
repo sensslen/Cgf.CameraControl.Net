@@ -256,9 +256,11 @@
     <Style Selector="Window.editing">
       <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
     </Style>
+    <Style Selector="Button.addTile, Button.route">
+      <Setter Property="Background" Value="{DynamicResource DeskHighlight}" />
+    </Style>
     <Style Selector="Button.addTile">
-      <Setter Property="Background" Value="#142887C9" />
-      <Setter Property="BorderBrush" Value="#482887C9" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DeskTileBorder}" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="Button.addTile Border.addAction">
@@ -268,7 +270,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.route">
-      <Setter Property="Background" Value="#142887C9" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DeskRouteBorder}" />
       <Setter Property="CornerRadius" Value="5" />
     </Style>
     <Style Selector="Border.editorNavigation Button">
@@ -574,6 +576,22 @@
           <views:EntryEditorView Name="EntryEditor" GroupFields="True" DataContext="{Binding SelectedEntry}"
                                  IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <ScrollViewer Name="DeskOverview" IsVisible="{Binding SelectedEntry, Converter={x:Static ObjectConverters.IsNull}}">
+            <ScrollViewer.Resources>
+              <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                  <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="DeskHighlight" Color="#142887C9" />
+                    <SolidColorBrush x:Key="DeskTileBorder" Color="#482887C9" />
+                    <SolidColorBrush x:Key="DeskRouteBorder" Color="Transparent" />
+                  </ResourceDictionary>
+                  <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="DeskHighlight" Color="#204A6B" />
+                    <SolidColorBrush x:Key="DeskTileBorder" Color="#548DB4" />
+                    <SolidColorBrush x:Key="DeskRouteBorder" Color="#548DB4" />
+                  </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+              </ResourceDictionary>
+            </ScrollViewer.Resources>
             <StackPanel Spacing="14" Margin="0,0,12,8">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock FontSize="22" FontWeight="SemiBold" Text="{Binding Strings[edit.overview]^}" />
