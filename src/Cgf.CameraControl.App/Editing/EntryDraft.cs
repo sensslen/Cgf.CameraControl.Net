@@ -84,6 +84,26 @@ public abstract partial class EntryDraft : ViewModelBase
     [ObservableProperty]
     public partial string? Problem { get; set; }
 
+    public MapField? CameraMap => Fields.OfType<MapField>().FirstOrDefault();
+
+    public NumberField? MixerField => Fields.OfType<NumberField>().FirstOrDefault(input => input.Key == "videoMixer");
+
+    public string? Address => Fields.OfType<TextField>().FirstOrDefault(input => input.Key is "ip" or "connectionUrl" or "serialNumber")?.Value;
+
+    public string DisplayName => $"{TypeName(Type)}  {Instance}";
+
+    internal static string TypeName(string type) => type switch
+    {
+        "viscaoverip" => "VISCA over IP",
+        "Websocket.PtzLanc" => "WebSocket PTZ LANC",
+        "Signalr.PtzLanc" => "SignalR PTZ LANC",
+        "blackmagicdesign/atem" => "Blackmagic ATEM",
+        "passthrough/default" => "Passthrough",
+        "keyboard" => "Keyboard",
+        "gamepad" => "Gamepad",
+        _ => type,
+    };
+
     public bool HasFields => Fields.Count > 1;
 
     /// What the record's rules refuse outside the top-level fields.
@@ -158,6 +178,8 @@ public abstract partial class EntryDraft : ViewModelBase
         // A rule can depend on another field, as the serial number does on the backend.
         CheckRules();
         Title = Describe();
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(Address));
         Edited?.Invoke(this, EventArgs.Empty);
     }
 }

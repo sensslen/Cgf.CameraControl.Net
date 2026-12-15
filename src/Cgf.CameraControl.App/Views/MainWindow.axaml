@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:Cgf.CameraControl.App.Views"
         xmlns:vm="using:Cgf.CameraControl.App.ViewModels"
+        xmlns:core="using:Cgf.CameraControl.Core.Scenes"
         xmlns:edit="using:Cgf.CameraControl.App.Editing"
         xmlns:hosting="using:Cgf.CameraControl.App.Hosting"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -183,7 +184,9 @@
     <DataTemplate x:Key="EntryTile" x:DataType="edit:EntryDraft">
       <Grid ColumnDefinitions="*,8,Auto">
         <StackPanel Grid.Column="0">
-          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+          <TextBlock Classes="detail" Text="{Binding Address}" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding Address, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock FontSize="12" Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
                      TextWrapping="Wrap" Text="{Binding Problem}"
                      IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -208,6 +211,13 @@
     <Style Selector="Window.editing">
       <Setter Property="MinWidth" Value="960" />
       <Setter Property="MinHeight" Value="600" />
+    </Style>
+    <Style Selector="DockPanel#Workspace">
+      <Setter Property="Margin" Value="16,0,16,0" />
+    </Style>
+    <Style Selector="Window.editing DockPanel#Workspace">
+      <Setter Property="Grid.RowSpan" Value="3" />
+      <Setter Property="Margin" Value="16,0,16,16" />
     </Style>
     <Style Selector="TextBlock.heading">
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -243,13 +253,36 @@
       <Setter Property="BorderThickness" Value="0,1,1,1" />
       <Setter Property="CornerRadius" Value="0,6,6,0" />
     </Style>
+    <Style Selector="Window.editing">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+    </Style>
+    <Style Selector="Button.addTile">
+      <Setter Property="Background" Value="#142887C9" />
+      <Setter Property="BorderBrush" Value="#482887C9" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.route">
+      <Setter Property="Background" Value="#142887C9" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Border.editorNavigation Button">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.editorNavigation Button.accent">
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
     <Style Selector="Border.editorNavigation">
-      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SystemRegionColor}" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="12" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Margin" Value="0,0,12,0" />
     </Style>
+    <Style Selector="Window:not(.editing) Border.editorNavigation, Border.editorNavigation.framing">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <Style Selector="Border.editorSurface">
+      <Setter Property="BorderBrush" Value="#338090A0" />
       <Setter Property="Padding" Value="24,20" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="BorderThickness" Value="1" />
@@ -364,29 +397,46 @@
       <Panel Grid.Column="3" Width="138" />
     </Grid>
 
-    <!-- The mode has to be impossible to miss: it stops the desk, and every click in the window
-         changes a file rather than a camera. The bar carries the way out, so leaving is where
-         entering was. -->
-    <Border Grid.Row="1" IsVisible="{Binding IsEditing}"
-            Background="#22F2B01E" BorderBrush="#80F2B01E" BorderThickness="1"
-            CornerRadius="8" Margin="16,4,16,8">
-      <Grid ColumnDefinitions="*,Auto" Margin="16,8">
-        <TextBlock Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
-                   Text="{Binding Strings[edit.banner]^}" />
-        <Button Grid.Column="1" Classes="accent" MinWidth="96" Margin="12,0,0,0" HorizontalContentAlignment="Center"
+    <Grid Grid.Row="1" IsVisible="{Binding IsEditing}" Margin="20,8,20,16"
+          ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <StackPanel VerticalAlignment="Center" Spacing="3">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Strings[edit.mode]^}" />
+          <Border Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="4"
+                  Padding="8,2" VerticalAlignment="Center" IsVisible="{Binding Draft.IsDirty, FallbackValue=False}">
+            <TextBlock FontSize="12" Text="{Binding Strings[edit.unsaved]^}" />
+          </Border>
+        </StackPanel>
+        <SelectableTextBlock Classes="detail" Text="{Binding ConfigPath}" TextTrimming="CharacterEllipsis" />
+        <TextBlock IsVisible="{Binding SaveFailed}" Text="{Binding Strings[scene.saveFailed]^}"
+                   Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" TextWrapping="Wrap" />
+      </StackPanel>
+      <TextBlock Grid.Column="1" Text="{Binding Strings[edit.banner]^}" MaxWidth="320" TextWrapping="Wrap"
+                 VerticalAlignment="Center" IsVisible="{Binding IsSceneWizardOpen}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8"
+                  IsVisible="{Binding CanToggleEditing}">
+        <Button IsVisible="{Binding !Draft.CanSave, FallbackValue=False}" Command="{Binding OverviewCommand}" Click="ScrollToIssues">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding Strings[edit.issues]^}" />
+            <TextBlock Text="{Binding Draft.Issues.Count}" FontWeight="Bold" />
+          </StackPanel>
+        </Button>
+        <Button MinWidth="90" HorizontalContentAlignment="Center"
                 Command="{Binding ToggleEditCommand}" Content="{Binding Strings[edit.done]^}" />
-      </Grid>
-    </Border>
+        <Button Name="SaveChanges" Classes="accent" MinWidth="110" HorizontalContentAlignment="Center"
+                IsEnabled="{Binding Draft.CanSave, FallbackValue=False}" IsVisible="{Binding Draft.IsDirty, FallbackValue=False}"
+                Command="{Binding SaveChangesCommand}" Content="{Binding Strings[edit.save]^}" />
+      </StackPanel>
+    </Grid>
 
-    <StackPanel Grid.Row="2" Margin="16,4,16,12">
-      <SelectableTextBlock Classes="detail" Text="{Binding ConfigPath}" TextTrimming="CharacterEllipsis" />
-    </StackPanel>
+    <Grid Grid.Row="2" Margin="16,4,16,12" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsEditing}">
+      <SelectableTextBlock VerticalAlignment="Center" Classes="detail" Text="{Binding ConfigPath}" TextTrimming="CharacterEllipsis" />
+      <Button Grid.Column="1" Command="{Binding ToggleEditCommand}" IsEnabled="{Binding CanToggleEditing}"
+              Content="{Binding Strings[edit.mode]^}" />
+    </Grid>
 
-    <DockPanel Grid.Row="3" Margin="16,0,16,0">
+    <DockPanel Grid.Row="3" Name="Workspace">
 
-      <!-- Nothing is connected while the configuration is being edited, so there is nothing for the
-           two drawers to report. They open into the interface area rather than the log's, so the
-           log stays in sight while they are out. -->
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,12,*" Margin="0,8,0,0"
             IsVisible="{Binding !IsEditing}">
         <Expander Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
@@ -419,31 +469,60 @@
         </Expander>
       </Grid>
 
-      <!-- Every collection in the file, each with its own add at the foot of it. One selection between
-           the three, because one editor fills the area they all point at. -->
-      <Border DockPanel.Dock="Left" Width="260" IsVisible="{Binding IsEditing}"
+      <Border DockPanel.Dock="Left" Width="260" Classes.framing="{Binding IsSceneWizardOpen}"
               Classes="selection editorNavigation">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel>
-          <TextBlock Classes="heading" Text="{Binding Strings[panel.interfaces]^}" />
-          <ListBox Classes="editorEntries" ItemsSource="{Binding Draft.Interfaces}" SelectedItem="{Binding SelectedInterfaceEntry}"
-                   ItemTemplate="{StaticResource EntryTile}" />
-          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,4,0,16"
-                  Command="{Binding AddInterfaceCommand}" Content="{Binding Strings[edit.add]^}" />
-
-          <TextBlock Classes="heading" Text="{Binding Strings[panel.cameras]^}" />
-          <ListBox Classes="editorEntries" ItemsSource="{Binding Draft.Cameras}" SelectedItem="{Binding SelectedCamera}"
-                   ItemTemplate="{StaticResource EntryTile}" />
-          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,4,0,16"
-                  Command="{Binding AddCameraCommand}" Content="{Binding Strings[edit.add]^}" />
-
-          <TextBlock Classes="heading" Text="{Binding Strings[panel.mixers]^}" />
-          <ListBox Classes="editorEntries" ItemsSource="{Binding Draft.Mixers}" SelectedItem="{Binding SelectedMixer}"
-                   ItemTemplate="{StaticResource EntryTile}" />
-          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,4,0,16"
-                  Command="{Binding AddMixerCommand}" Content="{Binding Strings[edit.add]^}" />
-        </StackPanel>
-      </ScrollViewer>
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Bottom" Classes="detail" TextWrapping="Wrap" Margin="4,12,4,4"
+                     Text="{Binding Strings[edit.banner]^}" />
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel IsEnabled="{Binding CanToggleEditing}">
+              <Button Command="{Binding OverviewCommand}" Content="{Binding Strings[edit.overview]^}"
+                      Classes.accent="{Binding SelectedEntry, Converter={x:Static ObjectConverters.IsNull}}"
+                      HorizontalAlignment="Stretch" Padding="12,9" Margin="0,0,0,12" />
+              <Grid ColumnDefinitions="*,Auto" Margin="4,4,0,6">
+                <TextBlock Classes="heading" VerticalAlignment="Center" Margin="0" Text="{Binding Strings[panel.cameras]^}" />
+                <Button Grid.Column="1" Padding="9,3" Tag="{x:Static edit:EntryKind.Camera}" Click="AddDevice"
+                        Content="{Binding Strings[edit.add]^}" />
+              </Grid>
+              <ListBox Classes="editorEntries" Margin="0,0,0,12" ItemsSource="{Binding Draft.Cameras}"
+                       SelectedItem="{Binding SelectedCamera}" ItemTemplate="{StaticResource EntryTile}" />
+              <Grid ColumnDefinitions="*,Auto" Margin="4,4,0,6">
+                <TextBlock Classes="heading" VerticalAlignment="Center" Margin="0" Text="{Binding Strings[menu.scenes]^}" />
+                <Button Grid.Column="1" Padding="9,3" Command="{Binding NewSceneCommand}"
+                        Content="{Binding Strings[edit.add]^}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Draft.Scenes}" Margin="0,0,0,12">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:CameraScene">
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7"
+                            Background="Transparent" BorderThickness="0"
+                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).EditSceneCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Opacity="0.6" Text="›" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto" Margin="4,4,0,6">
+                <TextBlock Classes="heading" VerticalAlignment="Center" Margin="0" Text="{Binding Strings[panel.mixers]^}" />
+                <Button Grid.Column="1" Padding="9,3" Tag="{x:Static edit:EntryKind.Mixer}" Click="AddDevice"
+                        Content="{Binding Strings[edit.add]^}" />
+              </Grid>
+              <ListBox Classes="editorEntries" Margin="0,0,0,12" ItemsSource="{Binding Draft.Mixers}"
+                       SelectedItem="{Binding SelectedMixer}" ItemTemplate="{StaticResource EntryTile}" />
+              <Grid ColumnDefinitions="*,Auto" Margin="4,4,0,6">
+                <TextBlock Classes="heading" VerticalAlignment="Center" Margin="0" Text="{Binding Strings[panel.interfaces]^}" />
+                <Button Grid.Column="1" Padding="9,3" Tag="{x:Static edit:EntryKind.Interface}" Click="AddDevice"
+                        Content="{Binding Strings[edit.add]^}" />
+              </Grid>
+              <ListBox Classes="editorEntries" Margin="0,0,0,12" ItemsSource="{Binding Draft.Interfaces}"
+                       SelectedItem="{Binding SelectedInterfaceEntry}" ItemTemplate="{StaticResource EntryTile}" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
 
       <Border DockPanel.Dock="Left" Width="220" IsVisible="{Binding !IsEditing}"
@@ -476,22 +555,145 @@
                         Content="{Binding SelectedInterface}"
                         ContentTemplate="{StaticResource InterfacePanel}" />
 
-        <Panel IsVisible="{Binding IsEditing}">
-          <views:EntryEditorView DataContext="{Binding SelectedEntry}"
+        <ContentControl MaxWidth="900" IsVisible="{Binding IsSceneWizardOpen}" Content="{Binding SceneWizard}"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <ContentControl.ContentTemplate>
+            <DataTemplate>
+              <views:SceneEditorView />
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <Panel IsVisible="{Binding IsEditing}" IsEnabled="{Binding CanToggleEditing}">
+          <Panel IsVisible="{Binding !IsSceneWizardOpen}">
+          <views:EntryEditorView Name="EntryEditor" GroupFields="True" DataContext="{Binding SelectedEntry}"
                                  IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center"
-                     MaxWidth="360" FontSize="16" TextAlignment="Center"
-                     IsVisible="{Binding SelectedEntry, Converter={x:Static ObjectConverters.IsNull}}"
-                     Text="{Binding Strings[edit.nothingSelected]^}" />
+          <ScrollViewer Name="DeskOverview" IsVisible="{Binding SelectedEntry, Converter={x:Static ObjectConverters.IsNull}}">
+            <StackPanel Spacing="14" Margin="0,0,12,8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock FontSize="22" FontWeight="SemiBold" Text="{Binding Strings[edit.overview]^}" />
+                <Button Grid.Column="1" Command="{Binding ImportDraftCommand}" Content="{Binding Strings[config.import]^}"
+                        IsVisible="{Binding !Draft.IsDirty, FallbackValue=False}" />
+              </Grid>
+              <TextBlock Text="{Binding ImportIssue}" TextWrapping="Wrap" Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                         IsVisible="{Binding ImportIssue, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ItemsControl ItemsSource="{Binding Draft.Problems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="edit:EntryDraft">
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Margin="0,0,0,4" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}">
+                      <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <Button Grid.Column="0" Classes="addTile" Padding="14" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Tag="{x:Static edit:EntryKind.Camera}" Click="AddDevice">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Draft.Cameras.Count}" FontSize="26" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1" Text="+" FontSize="22" />
+                    </Grid>
+                    <TextBlock Text="{Binding Strings[panel.cameras]^}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="1" Classes="addTile" Padding="14" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Tag="{x:Static edit:EntryKind.Mixer}" Click="AddDevice">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Draft.Mixers.Count}" FontSize="26" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1" Text="+" FontSize="22" />
+                    </Grid>
+                    <TextBlock Text="{Binding Strings[panel.mixers]^}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="2" Classes="addTile" Padding="14" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Tag="{x:Static edit:EntryKind.Interface}" Click="AddDevice">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Draft.Interfaces.Count}" FontSize="26" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1" Text="+" FontSize="22" />
+                    </Grid>
+                    <TextBlock Text="{Binding Strings[panel.interfaces]^}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Strings[edit.routing]^}" />
+              <TextBlock Classes="detail" Text="{Binding Strings[edit.routeHint]^}" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Draft.Routes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="edit:ControllerRoute">
+                    <Border Classes="card" Padding="14" Margin="0,0,0,10">
+                      <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
+                          <Button Classes="route" Content="{Binding Controller.DisplayName}" HorizontalAlignment="Stretch"
+                                  Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding Controller}" />
+                          <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="→" />
+                          <Button Classes="route" Grid.Column="2" Content="{Binding Mixer.DisplayName, FallbackValue='?'}" HorizontalAlignment="Stretch"
+                                  Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding Mixer}"
+                                  IsEnabled="{Binding Mixer, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Inputs}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="edit:InputRoute">
+                              <Grid ColumnDefinitions="Auto,48,*,*" ColumnSpacing="10" Margin="4,3">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).Strings[edit.input]^}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Input}" />
+                                <Button Classes="route" Grid.Column="2" Content="{Binding Camera.DisplayName, FallbackValue='?'}" HorizontalAlignment="Stretch"
+                                        IsEnabled="{Binding Camera, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding Camera}" />
+                                <TextBlock Grid.Column="3" Text="{Binding Camera.Address}" Classes="detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Click="AddInput" IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).Draft.HasCameras}"
+                                IsVisible="{Binding Controller.HasFields}" Padding="6,4">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="+" />
+                            <TextBlock Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).Strings[edit.input]^}" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Strings[menu.scenes]^}" />
+                <Button Grid.Column="1" Command="{Binding NewSceneCommand}" Content="{Binding Strings[scene.newTitle]^}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Draft.Scenes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:CameraScene">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,0,0,6">
+                    <Button Classes="route" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).EditSceneCommand}" CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).Strings[panel.cameras]^}" Opacity="0.7" />
+                        <TextBlock Grid.Column="2" Text="{Binding Cameras.Count}" />
+                      </Grid>
+                    </Button>
+                    <Button Grid.Column="1" Click="AssignScene" Content="{Binding $parent[Window].((vm:MainViewModel)DataContext).Strings[edit.assign]^}"
+                            IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).Draft.HasControllers}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+          </Panel>
         </Panel>
       </Panel>
       </Border>
 
     </DockPanel>
 
-    <GridSplitter Grid.Row="4" Height="6" HorizontalAlignment="Stretch" />
+    <GridSplitter IsVisible="{Binding !IsEditing}" Grid.Row="4" Height="6" HorizontalAlignment="Stretch" />
 
-    <DockPanel Grid.Row="5" Margin="16,0,16,16">
+    <DockPanel IsVisible="{Binding !IsEditing}" Grid.Row="5" Margin="16,0,16,16">
 
       <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" DataContext="{Binding Log}"
             x:DataType="vm:LogViewModel">

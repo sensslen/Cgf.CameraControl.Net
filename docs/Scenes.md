@@ -14,73 +14,47 @@ camera:
 | Zoom | `8x 09 04 47 FF` | `8x 01 04 47 …` direct zoom |
 | Focus | `8x 09 04 48 FF` | `8x 01 04 38 03 FF` manual focus, then `8x 01 04 48 …` direct focus |
 
-Cameras differ in which of these they answer. The wizard asks each camera when it opens and offers
+Cameras differ in which of these they answer. The editor asks each camera when you open a scene and offers
 the parts that camera answered, plus any part the edited or starting scene already stores for it.
 A camera that answers none is listed with the reason and cannot be included.
 
 ## Creating and editing scenes
 
-![Scenes menu](images/scene-menu.png)
+In [Desk overview](../README.md#editing-the-configuration), choose **New scene** or select a scene.
+The **Scenes** menu also opens the editor. Give the scene a unique name. **Start from** copies
+another scene's cameras, parts and framings.
 
-Open **Scenes → New scene…** or **Scenes → Edit scene…**. Edit scene is available once a scene
-exists, and both need a loaded configuration file. The wizard opens as a dialog. The main window,
-its keyboard interfaces, the File and Scenes menus and edit mode are unavailable until it closes.
-Cameras and mixers stay connected, and gamepads keep working.
+![Scene editor with framing controls and per-camera capture settings](images/scene-frame.png)
 
-The wizard has two steps, **Frame** and **Include**.
+Choose a camera and use the pan/tilt pad and zoom and focus sliders. Tab to a control and hold
+an arrow key to drive it at full speed. Releasing the key or mouse, leaving the control or
+selecting another camera stops movement. **Go to stored framing** moves the camera to its saved position.
 
-### Frame
+Moving a control selects that part for capture. To capture a camera already in position, check
+**Include** and choose the parts. A check mark in the list shows which cameras will contribute.
+Storing focus switches the camera to manual focus on recall.
 
-![Scene wizard frame step](images/scene-frame.png)
+**Apply scene** updates the draft. **Cancel** or **Escape** leaves the draft untouched.
+Neither action moves the cameras back.
 
-New scene asks for a name and, under **Start from**, an existing scene whose cameras, parts and
-framings it copies. Edit scene picks the scene under **Scene** and allows a rename in **Name**.
-
-The list on the left shows every camera and, under each, the parts it answered. Choose one and
-frame it with the pan/tilt pad and the zoom and focus sliders. They work like the
-[keyboard panel](Configuration/Interfaces.md#keyboard) and stop the camera when released or when
-another camera is chosen. Without a mouse, Tab to a pad or slider and hold the arrow keys: a held
-key drives at full speed, and the camera stops when it is released or focus moves on. **Go to stored framing** drives the camera to what the edited or starting
-scene holds for it.
-
-**Next** needs a name no other scene has.
-
-### Include
-
-![Scene wizard include step](images/scene-include.png)
-
-Tick the cameras the scene stores and, for each, the parts. The parts the edited or starting scene
-stores start ticked, and so does every part moved in the frame step. **Back** returns to framing
-with the ticks kept. **Save** writes the scene:
-
-| Part | Stored value |
+| Part | Value when you apply |
 | --- | --- |
-| moved in the frame step, or with nothing stored yet | read from the camera at Save |
-| otherwise | kept from the edited or starting scene |
+| Moved or not previously stored | Read from the camera |
+| Already stored and untouched | Kept from the existing or starting scene |
+| Camera missing or offline | Kept as stored, even if no camera answered |
 
-A camera that does not report a part read at Save blocks Save and is named under the buttons.
-A scene keeps the cameras it stores that are not configured or did not answer, and can be saved
-with only those.
+If a camera fails to report a requested part, the editor names it and keeps the scene open.
+Renaming a scene updates its recall functions. **Delete scene…** lists the functions that
+will lose their target and asks for confirmation. Those functions stay in the configuration.
 
-### Leaving without saving
-
-**Cancel**, **Escape** and the dialog's close button leave without storing anything. Cameras stay
-where they were framed.
-
-### Saving, renaming and deleting
-
-Save writes the configuration file and does not reload it. A rename also renames every `scene`
-function that recalled the old name, and then reloads the file so the interfaces use the new name.
-
-![Delete scene confirmation](images/scene-delete.png)
-
-**Delete scene…** in the frame step of Edit scene asks first and lists the functions that recall
-the scene. They stay in the file and recall nothing. Saving drops comments from the file, as the
-[configuration editor](../README.md#editing-the-configuration) does.
+Use **Save** in the [configuration editor](../README.md#editing-the-configuration) to write all changes.
 
 ## Recalling
 
-Bind a [`scene` function](Configuration/Interfaces.md#functions) to a key or a face button:
+In **Desk overview**, choose **Assign to…** beside a scene and pick an interface.
+This opens **Functions** and creates a [`scene` function](Configuration/Interfaces.md#functions)
+unless one already recalls that scene. Bind it to a keyboard key there or to a gamepad face
+button under **Controls**. For example, this binds F5 to the sermon scene.
 
 ```json
 "functions": { "sermon": { "type": "scene", "name": "sermon" } },
@@ -88,8 +62,7 @@ Bind a [`scene` function](Configuration/Interfaces.md#functions) to a key or a f
 ```
 
 The keyboard panel and the gamepad legend show the function's name like any other function. A
-press looks the scene up by name, ignoring case and surrounding spaces, so a scene saved after the
-file was loaded is recalled without a reload. A press naming no saved scene is logged.
+press looks the scene up by name, ignoring case and surrounding spaces, and logs a missing scene.
 
 Every stored camera moves except one that any interface has on program. Each camera moves its
 parts one after another: pan/tilt, then zoom, then focus. Moving a stick or key for an axis

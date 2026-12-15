@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Reactive.Linq;
+using System.Reactive.Threading.Tasks;
 using Cgf.CameraControl.App.Localization;
 using Cgf.CameraControl.App.ViewModels;
 using Cgf.CameraControl.Core.CameraConnection;
@@ -117,7 +119,15 @@ public sealed partial class SceneCameraViewModel : ViewModelBase
             return;
         }
 
-        var position = await control.ReadPositionAsync(cancellationToken).ConfigureAwait(true);
+        var connected = await _camera.WhenConnectedChanged
+            .FirstOrDefaultAsync(online => online)
+            .Timeout(TimeSpan.FromSeconds(5), Observable.Return(false))
+            .ToTask(cancellationToken)
+            .ConfigureAwait(true);
+        cancellationToken.ThrowIfCancellationRequested();
+        var position = connected
+            ? await control.ReadPositionAsync(cancellationToken).ConfigureAwait(true)
+            : CameraPosition.None;
         SupportsPanTilt = position.PanTilt is not null;
         SupportsZoom = position.Zoom is not null;
         SupportsFocus = position.Focus is not null;

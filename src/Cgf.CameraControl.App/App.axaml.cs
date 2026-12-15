@@ -67,11 +67,7 @@ public partial class App : Application
             ConnectApplicationMenu(_model);
             _model.AskToSave = (canSave, issues) => AskWindow.LeavingAsync(window, strings, canSave, issues);
             _model.AskToDelete = (entry, references) => AskWindow.DeletingAsync(window, strings, entry, references);
-            _model.AskToAdd = entry => AddEntryWindow.AskAsync(window, entry);
-            _model.ShowSceneWizard = wizard => SceneWizardWindow.ShowAsync(
-                window,
-                wizard,
-                (owner, scene) => AskWindow.DeletingSceneAsync(owner, strings, scene, _model.SceneReferencesTo(scene)));
+            _model.AskToDeleteScene = (scene, references) => AskWindow.DeletingSceneAsync(window, strings, scene, references);
             desktop.MainWindow = window;
             window.Closing += OnClosing;
             desktop.Exit += OnExit;
@@ -110,7 +106,10 @@ public partial class App : Application
         }
 
         e.Cancel = true;
-        _closing ??= ObserveAsync("closing", CloseAsync(window));
+        if (_closing is not { IsCompleted: false })
+        {
+            _closing = ObserveAsync("closing", CloseAsync(window));
+        }
     }
 
     /// An event handler cannot await what it starts, so whatever it starts reports its own failure.

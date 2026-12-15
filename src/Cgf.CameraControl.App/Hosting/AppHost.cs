@@ -130,21 +130,6 @@ public sealed class AppHost : IAsyncDisposable
         return true;
     }
 
-    /// Writes a configuration whose only change is to its scenes and hands those to the running desk.
-    /// Nothing is reloaded, so cameras and mixers stay connected and a recall picks the new scenes up
-    /// on its next press.
-    public bool SaveScenes(RootConfig config)
-    {
-        if (ConfigPath is not { } path || !Save(config, path))
-        {
-            return false;
-        }
-
-        Configuration = config;
-        Core.Scenes.Replace(config.Scenes);
-        return true;
-    }
-
     public async ValueTask DisposeAsync()
     {
         await Core.DisposeAsync().ConfigureAwait(false);

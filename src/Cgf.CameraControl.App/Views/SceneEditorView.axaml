@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scenes="using:Cgf.CameraControl.App.Scenes"
+             xmlns:views="using:Cgf.CameraControl.App.Views"
+             x:Class="Cgf.CameraControl.App.Views.SceneEditorView"
+             x:DataType="scenes:SceneWizardViewModel"
+             FlowDirection="{Binding Strings.FlowDirection^}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Opacity" Value="0.75" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    </Style>
+    <Style Selector="views|StickPad">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Height" Value="36" />
+    </Style>
+    <Style Selector="views|StickPad:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+    <StackPanel Spacing="8" IsEnabled="{Binding !IsSaving}">
+      <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Title}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="note" Text="{Binding Strings[scene.name]^}" />
+          <TextBox Name="SceneName" Text="{Binding Name}" AutomationProperties.Name="{Binding Strings[scene.name]^}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Width="240" Spacing="4" IsVisible="{Binding IsNew}">
+          <TextBlock Classes="note" Text="{Binding Strings[scene.startFrom]^}" />
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding BaseChoices}" SelectedItem="{Binding SelectedBase}"
+                    AutomationProperties.Name="{Binding Strings[scene.startFrom]^}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="scenes:SceneChoice">
+                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+      </Grid>
+      <TextBlock Classes="error" Text="{Binding NameError}" IsVisible="{Binding !CanNext}" />
+    </StackPanel>
+
+    <TextBlock Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap"
+               IsVisible="{Binding !Cameras.Count}" Text="{Binding Strings[edit.noCameras]^}" />
+    <Grid Grid.Row="1" ColumnDefinitions="2*,3*" ColumnSpacing="16"
+          IsVisible="{Binding !!Cameras.Count}" IsEnabled="{Binding !IsSaving}">
+      <ListBox Name="FrameCameras" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+               AutomationProperties.Name="{Binding Strings[panel.cameras]^}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="scenes:SceneCameraViewModel">
+            <StackPanel Spacing="3" Margin="0,4">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Strings[edit.camera]^}" />
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Instance}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="✓" FontWeight="Bold" IsVisible="{Binding WillStore}"
+                           AutomationProperties.Name="{Binding Strings[scene.includeStep]^}" />
+              </Grid>
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+              <TextBlock Classes="note" Text="{Binding Status}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Grid.Column="1" Classes="note" IsVisible="{Binding !HasSelectedCamera}"
+                 Text="{Binding Strings[scene.selectCamera]^}" />
+      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelectedCamera}">
+        <StackPanel DataContext="{Binding SelectedCamera}" x:DataType="scenes:SceneCameraViewModel"
+                    Spacing="10" Margin="0,0,10,0">
+          <CheckBox Name="IncludeCamera" IsChecked="{Binding Include}" IsEnabled="{Binding CanFrame}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <TextBlock FontWeight="SemiBold" Text="{Binding Strings[scene.includeStep]^}" />
+              <TextBlock FontWeight="SemiBold" Text="{Binding Strings[edit.camera]^}" />
+              <TextBlock FontWeight="SemiBold" Text="{Binding Instance}" />
+            </StackPanel>
+          </CheckBox>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="14" IsEnabled="{Binding CanFrame}">
+            <StackPanel Spacing="4">
+              <CheckBox Name="StorePanTilt" IsChecked="{Binding StorePanTilt}" IsEnabled="{Binding CanStorePanTilt}"
+                        Content="{Binding Strings[surface.panTilt]^}" />
+              <views:StickPad Name="MovePad" Height="120" ArrowKeys="True"
+                              AutomationProperties.Name="{Binding Strings[surface.panTilt]^}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <CheckBox Name="StoreZoom" IsChecked="{Binding StoreZoom}" IsEnabled="{Binding CanStoreZoom}"
+                        Content="{Binding Strings[surface.zoom]^}" />
+              <views:StickPad Name="ZoomSlider" Horizontal="True" ArrowKeys="True"
+                              AutomationProperties.Name="{Binding Strings[surface.zoom]^}" />
+              <CheckBox Name="StoreFocus" IsChecked="{Binding StoreFocus}" IsEnabled="{Binding CanStoreFocus}"
+                        Content="{Binding Strings[surface.focus]^}" />
+              <views:StickPad Name="FocusSlider" Horizontal="True" ArrowKeys="True"
+                              AutomationProperties.Name="{Binding Strings[surface.focus]^}" />
+            </StackPanel>
+          </Grid>
+          <Button Name="GoToStored" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  IsVisible="{Binding HasStored}" IsEnabled="{Binding CanFrame}" Content="{Binding Strings[scene.goToStored]^}" />
+          <TextBlock Classes="note" IsVisible="{Binding StoreFocus}" Text="{Binding Strings[scene.focusNote]^}" />
+          <TextBlock Classes="note" Text="{Binding Strings[scene.cancelNote]^}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <StackPanel Grid.Row="2" Spacing="8">
+      <TextBlock Classes="error" Text="{Binding SaveError}" IsVisible="{Binding HasSaveError}" />
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <Button Name="Delete" IsVisible="{Binding CanDelete}" IsEnabled="{Binding !IsSaving}"
+                Command="{Binding DeleteCommand}" Content="{Binding Strings[scene.delete]^}" />
+        <Button Grid.Column="1" Name="Cancel" IsEnabled="{Binding !IsStoring}"
+                Command="{Binding CancelCommand}" Content="{Binding Strings[edit.cancel]^}" />
+        <Button Grid.Column="2" Name="ApplyScene" Classes="accent" IsEnabled="{Binding CanSave}"
+                Command="{Binding SaveCommand}" Content="{Binding Strings[scene.apply]^}" />
+      </Grid>
+    </StackPanel>
+  </Grid>
+</UserControl>

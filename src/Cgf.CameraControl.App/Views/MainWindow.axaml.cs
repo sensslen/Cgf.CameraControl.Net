@@ -4,8 +4,10 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Cgf.CameraControl.App.Editing;
 using Cgf.CameraControl.App.Localization;
 using Cgf.CameraControl.App.ViewModels;
+using Cgf.CameraControl.Core.Scenes;
 
 namespace Cgf.CameraControl.App.Views;
 
@@ -38,6 +40,13 @@ public partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            if (e.Key == Key.Escape && DataContext is MainViewModel { SceneWizard: { } wizard })
+            {
+                wizard.Cancel();
+                e.Handled = true;
+                return;
+            }
+
             if (e.Source is not MenuItem)
             {
                 e.Handled |= _keyboard.Down(e.Key);
@@ -92,6 +101,73 @@ public partial class MainWindow : Window
         });
 
         return chosen?.TryGetLocalPath();
+    }
+
+    private void ScrollToIssues(object? sender, RoutedEventArgs args) => DeskOverview.ScrollToHome();
+
+    private void AddInput(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { DataContext: ControllerRoute { Controller.CameraMap: { } map } } button
+            || DataContext is not MainViewModel { Draft: { } draft })
+        {
+            return;
+        }
+
+        var menu = new MenuFlyout();
+        foreach (var camera in draft.Cameras.Where(camera => camera.Problem is null))
+        {
+            var item = new MenuItem { Header = $"{camera.DisplayName}   {camera.Address}" };
+            item.Click += (_, _) => map.AddInput(camera.Instance);
+            menu.Items.Add(item);
+        }
+
+        menu.ShowAt(button);
+    }
+
+    private void AssignScene(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { DataContext: CameraScene scene } button || DataContext is not MainViewModel { Draft: { } draft } model)
+        {
+            return;
+        }
+
+        var menu = new MenuFlyout();
+        foreach (var entry in draft.Interfaces)
+        {
+            if (entry.Fields.OfType<FunctionsField>().FirstOrDefault() is not { } functions)
+            {
+                continue;
+            }
+
+            var item = new MenuItem { Header = entry.DisplayName };
+            item.Click += (_, _) =>
+            {
+                functions.AddRecall(scene);
+                model.SelectedInterfaceEntry = entry;
+                EntryEditor.ShowFunctions();
+            };
+            menu.Items.Add(item);
+        }
+
+        menu.ShowAt(button);
+    }
+
+    private void AddDevice(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { Tag: EntryKind kind } button || DataContext is not MainViewModel model)
+        {
+            return;
+        }
+
+        var menu = new MenuFlyout();
+        foreach (var type in EntrySchema.TypesOf(kind))
+        {
+            var item = new MenuItem { Header = EntryDraft.TypeName(type) };
+            item.Click += (_, _) => model.AddEntry(kind, type);
+            menu.Items.Add(item);
+        }
+
+        menu.ShowAt(button);
     }
 
     private void Follow()

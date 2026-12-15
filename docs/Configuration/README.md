@@ -1,9 +1,9 @@
 # Configuration
 
-One JSON file defines cameras, video mixers and operator interfaces.
+One JSON file defines cameras, video mixers, operator interfaces and scenes.
 
 - **[The file](Root.md)** covers structure, identity and validation.
-- **[Cameras](Cameras.md)** — `cams`, one entry per camera, and the tally payloads.
+- **[Cameras](Cameras.md)** covers camera connections and tally payloads.
 - **[Video mixers](VideoMixers.md)** covers ATEM, passthrough and tally signals.
 - **[Interfaces](Interfaces.md)** covers gamepad and keyboard controls, functions and key names.
 - **[Scenes](../Scenes.md#in-the-file)** covers stored camera framings.

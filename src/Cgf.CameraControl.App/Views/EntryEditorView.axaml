@@ -40,6 +40,18 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <Style Selector="TabStripItem">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Padding" Value="8,10" />
+    </Style>
+    <Style Selector="Button.pick">
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Content" Value="⌄" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style Selector="Button.remove">
       <Setter Property="Padding" Value="8,4" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -62,8 +74,18 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="edit:KeyRow">
               <Grid ColumnDefinitions="120,8,180,8,Auto" Margin="0,0,0,6">
-                <TextBox Text="{Binding Key}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.keyboardKey]^}" />
-                <TextBox Grid.Column="2" Text="{Binding Value}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).ValueCaption^}" />
+                <TextBox Text="{Binding Key}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.keyboardKey]^}">
+                  <TextBox.InnerRightContent>
+                    <Button Classes="pick" Click="RecordKey" Content="⌨"
+                            ToolTip.Tip="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.pressKey]^}"
+                            AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.pressKey]^}" />
+                  </TextBox.InnerRightContent>
+                </TextBox>
+                <TextBox Grid.Column="2" Text="{Binding Value}" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).ValueCaption^}">
+                  <TextBox.InnerRightContent>
+                    <Button Classes="pick" Loaded="PreparePicker" Click="PickValue" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).ValueCaption^}" />
+                  </TextBox.InnerRightContent>
+                </TextBox>
                 <Button Grid.Column="4" Classes="remove" Content="&#x2715;"
                         AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).Strings[edit.delete]^}"
                         Command="{Binding $parent[ItemsControl].((edit:KeyRowsField)DataContext).RemoveRowCommand}"
@@ -116,7 +138,11 @@
       <Grid Classes="field" ColumnDefinitions="180,12,*" RowDefinitions="Auto,Auto">
         <TextBlock Classes="caption" Text="{Binding Caption^}" />
         <TextBox Grid.Column="2" Classes="value" Text="{Binding Value}" PlaceholderText="{Binding Hint^}"
-                 AutomationProperties.Name="{Binding Caption^}" IsVisible="{Binding !HasSuggestions}" />
+                 AutomationProperties.Name="{Binding Caption^}" IsVisible="{Binding !HasSuggestions}">
+          <TextBox.InnerRightContent>
+            <Button Classes="pick" Loaded="PreparePicker" Click="PickValue" AutomationProperties.Name="{Binding Caption^}" />
+          </TextBox.InnerRightContent>
+        </TextBox>
         <AutoCompleteBox Grid.Column="2" Classes="value" Text="{Binding Value}" PlaceholderText="{Binding Hint^}"
                          AutomationProperties.Name="{Binding Caption^}" IsVisible="{Binding HasSuggestions}"
                          ItemsSource="{Binding Suggestions}" MinimumPrefixLength="0"
@@ -131,7 +157,11 @@
       <Grid Classes="field" ColumnDefinitions="180,12,*" RowDefinitions="Auto,Auto">
         <TextBlock Classes="caption" Text="{Binding Caption^}" />
         <TextBox Grid.Column="2" Width="120" HorizontalAlignment="Left"
-                 Text="{Binding Value}" PlaceholderText="{Binding Hint^}" AutomationProperties.Name="{Binding Caption^}" />
+                 Text="{Binding Value}" PlaceholderText="{Binding Hint^}" AutomationProperties.Name="{Binding Caption^}">
+          <TextBox.InnerRightContent>
+            <Button Classes="pick" Loaded="PreparePicker" Click="PickValue" AutomationProperties.Name="{Binding Caption^}" />
+          </TextBox.InnerRightContent>
+        </TextBox>
         <TextBlock Grid.Row="1" Grid.Column="2" Classes="wrong" Text="{Binding Error}"
                    AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -210,6 +240,9 @@
                   </AutomationProperties.Name>
                 </TextBox>
                 <TextBox Grid.Column="2" Text="{Binding Value}">
+                  <TextBox.InnerRightContent>
+                    <Button Classes="pick" Click="PickValue" AutomationProperties.Name="{Binding $parent[ItemsControl].((edit:MapField)DataContext).RightCaption^}" />
+                  </TextBox.InnerRightContent>
                   <AutomationProperties.Name>
                     <MultiBinding StringFormat="{}{0} {1}">
                       <Binding Path="$parent[ItemsControl].((edit:MapField)DataContext).RightCaption^" />
@@ -236,12 +269,41 @@
 
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20" Spacing="6">
-      <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding DisplayName}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock Classes="wrong" Text="{Binding Problem}" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TabStrip Name="Sections" IsVisible="False" SelectionChanged="SectionChanged">
+        <TabStripItem Content="{Binding Strings[edit.setup]^}" />
+        <TabStripItem Content="{Binding Strings[edit.controls]^}" />
+        <TabStripItem Content="{Binding Strings[edit.functions]^}" />
+      </TabStrip>
     </StackPanel>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl Margin="0,0,12,0" ItemsSource="{Binding Fields}" />
+    <ScrollViewer Name="FormScroll" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Margin="0,0,12,0">
+        <ItemsControl Name="KeyboardKeys">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="edit:TextField">
+              <Grid ColumnDefinitions="*,116" ColumnSpacing="8" RowDefinitions="Auto,Auto" Margin="0,0,16,12">
+                <TextBlock Classes="caption" Text="{Binding Caption^}" />
+                <TextBox Grid.Column="1" Text="{Binding Value}" AutomationProperties.Name="{Binding Caption^}">
+                  <TextBox.InnerRightContent>
+                    <Button Classes="pick" Click="RecordKey" Content="⌨" ToolTip.Tip="{Binding Strings[edit.pressKey]^}"
+                            AutomationProperties.Name="{Binding Strings[edit.pressKey]^}" />
+                  </TextBox.InnerRightContent>
+                </TextBox>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="wrong" Text="{Binding Error}"
+                           IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl Name="FormFields" />
+      </ItemsControl>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

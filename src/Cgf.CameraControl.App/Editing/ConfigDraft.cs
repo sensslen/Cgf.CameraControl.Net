@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Cgf.CameraControl.App.Localization;
+using Cgf.CameraControl.App.Scenes;
 using Cgf.CameraControl.App.ViewModels;
 using Cgf.CameraControl.Core.Configuration;
+using Cgf.CameraControl.Core.Scenes;
+using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared.ConnectionChange;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cgf.CameraControl.App.Editing;
@@ -21,6 +24,7 @@ public sealed partial class ConfigDraft : ViewModelBase
     {
         _strings = strings;
         _source = source;
+        Scenes = [.. source.Scenes];
         Pads = pads;
     }
 
@@ -34,6 +38,23 @@ public sealed partial class ConfigDraft : ViewModelBase
     public ObservableCollection<string> Issues { get; } = [];
 
     public bool CanSave => Issues.Count == 0;
+
+    public bool HasControllers => Interfaces.Any(entry => entry.HasFields);
+
+    public bool HasCameras => Cameras.Any(entry => entry.Problem is null);
+
+    public IEnumerable<EntryDraft> Problems => Cameras.Cast<EntryDraft>().Concat(Mixers).Concat(Interfaces)
+        .Where(entry => entry.Problem is not null);
+
+    public IEnumerable<ControllerRoute> Routes => Interfaces.Select(entry => new ControllerRoute(
+        entry,
+        Mixers.FirstOrDefault(mixer => mixer.Instance is { } instance && instance == entry.MixerField?.Number),
+        [.. (entry.CameraMap?.Rows ?? []).Select(row => new InputRoute(row.Key, FindCamera(row.Value)))]));
+
+    private EntryDraft? FindCamera(string value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentUICulture, out var number)
+            ? Cameras.FirstOrDefault(camera => camera.Instance == number)
+            : null;
 
     [ObservableProperty]
     public partial bool IsDirty { get; set; }
@@ -52,10 +73,41 @@ public sealed partial class ConfigDraft : ViewModelBase
         return draft;
     }
 
-    /// Scenes are not edited here, so they go back exactly as they were loaded.
+    public ObservableCollection<CameraScene> Scenes { get; }
+
+    public void ApplyScene(SceneWizardOutcome outcome)
+    {
+        var previous = Scenes.FirstOrDefault(scene => outcome.Replaced is { } name && CameraScene.SameName(scene.Name, name));
+        if (previous is null && outcome.Saved is { } added)
+        {
+            Scenes.Add(added);
+        }
+        else if (previous is not null && outcome.Saved is { } saved)
+        {
+            Scenes[Scenes.IndexOf(previous)] = saved;
+            if (previous.Name != saved.Name)
+            {
+                foreach (var row in Interfaces.SelectMany(entry => entry.Fields).OfType<FunctionsField>().SelectMany(field => field.Rows))
+                {
+                    if (row.Function is SceneSpecialFunctionConfiguration recall && CameraScene.SameName(recall.Name, previous.Name))
+                    {
+                        row.Fields.OfType<TextField>().Single(field => field.Key == "name").Value = saved.Name;
+                    }
+                }
+            }
+        }
+        else if (previous is not null)
+        {
+            Scenes.Remove(previous);
+        }
+
+        IsDirty = true;
+    }
+
     public RootConfig ToConfig() =>
         _source with
         {
+            Scenes = [.. Scenes],
             Cams = [.. Cameras.Select(entry => entry.ToEntry())],
             VideoMixers = [.. Mixers.Select(entry => entry.ToEntry())],
             Interfaces = [.. Interfaces.Select(entry => entry.ToEntry())],
@@ -72,6 +124,12 @@ public sealed partial class ConfigDraft : ViewModelBase
     public EntryDraft Add(EntryKind kind, string type)
     {
         var draft = EntrySchema.NewDraft(_strings, kind, type, NextInstance(kind), Pads);
+        if (kind == EntryKind.Interface && Mixers.FirstOrDefault(mixer => mixer.Problem is null)?.Instance is { } instance)
+        {
+            draft.Fields.OfType<NumberField>().Single(field => field.Key == "videoMixer").Value =
+                instance.ToString(CultureInfo.CurrentUICulture);
+        }
+
         Insert(draft);
         return draft;
     }
@@ -110,7 +168,7 @@ public sealed partial class ConfigDraft : ViewModelBase
             EntryKind.Camera =>
                 [.. Interfaces.Where(other => other.MappedCameras().Contains(instance)).Select(other => other.Title)],
             EntryKind.Mixer =>
-                [.. Interfaces.Where(other => Mixer(other) == instance).Select(other => other.Title)],
+                [.. Interfaces.Where(other => other.MixerField?.Number == instance).Select(other => other.Title)],
             _ => [],
         };
     }
@@ -145,9 +203,6 @@ public sealed partial class ConfigDraft : ViewModelBase
         EntryKind.Mixer => Mixers,
         _ => Interfaces,
     };
-
-    private static int? Mixer(EntryDraft entry) =>
-        entry.Fields.OfType<NumberField>().FirstOrDefault(field => field.Key == "videoMixer")?.Number;
 
     private void Fill<TSection>(
         ObservableCollection<EntryDraft<TSection>> list,
@@ -191,7 +246,7 @@ public sealed partial class ConfigDraft : ViewModelBase
                 Flag(entry, "edit.issue.noCamera", camera);
             }
 
-            if (Mixer(entry) is { } mixer && !mixers.Contains(mixer))
+            if (entry.MixerField?.Number is { } mixer && !mixers.Contains(mixer))
             {
                 Flag(entry, "edit.issue.noMixer", mixer);
             }
@@ -205,6 +260,10 @@ public sealed partial class ConfigDraft : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CanSave));
+        OnPropertyChanged(nameof(Problems));
+        OnPropertyChanged(nameof(HasControllers));
+        OnPropertyChanged(nameof(HasCameras));
+        OnPropertyChanged(nameof(Routes));
     }
 
     private void Report(IReadOnlyList<EntryDraft> list, string section)
@@ -269,3 +328,7 @@ public sealed partial class ConfigDraft : ViewModelBase
         Issues.Add(message);
     }
 }
+
+public sealed record ControllerRoute(EntryDraft Controller, EntryDraft? Mixer, IReadOnlyList<InputRoute> Inputs);
+
+public sealed record InputRoute(string Input, EntryDraft? Camera);

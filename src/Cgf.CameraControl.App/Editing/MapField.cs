@@ -66,13 +66,15 @@ public sealed partial class MapField : Field
     /// A new row is proposed rather than left blank: the lowest input nothing has taken, and the
     /// camera of the same number, which is how every desk that has not been rearranged is wired.
     [RelayCommand]
-    private void AddRow()
+    private void AddRow() => AddInput(null);
+
+    public void AddInput(int? camera)
     {
         var taken = Rows.Select(row => Number(row.Key)).OfType<int>().ToHashSet();
         var input = Enumerable.Range(1, taken.Count + 1).First(number => !taken.Contains(number));
         Add(
             input.ToString(CultureInfo.CurrentUICulture),
-            input.ToString(CultureInfo.CurrentUICulture));
+            (camera ?? input).ToString(CultureInfo.CurrentUICulture));
         Save();
     }
 
