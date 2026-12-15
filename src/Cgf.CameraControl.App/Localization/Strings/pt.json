@@ -24,7 +24,7 @@
     "setup": "Ajustes",
     "controls": "Controles",
     "pressKey": "Pressione uma tecla",
-    "noCameras": "Adicione uma câmera VISCA para capturar uma posição.",
+    "noCameras": "Adicione uma câmera VISCA ou corrija as configurações das câmeras. Cada câmera precisa de um número de instância exclusivo.",
     "unsaved": "Alterações não salvas",
     "banner": "Controles pausados. O enquadramento move as câmeras ao vivo.",
     "done": "Concluído",

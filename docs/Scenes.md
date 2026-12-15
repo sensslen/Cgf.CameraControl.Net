@@ -26,9 +26,12 @@ another scene's cameras, parts and framings.
 
 ![Scene editor with framing controls and per-camera capture settings](images/scene-frame.png)
 
-Choose a camera and use the pan/tilt pad and zoom and focus sliders. Tab to a control and hold
-an arrow key to drive it at full speed. Releasing the key or mouse, leaving the control or
-selecting another camera stops movement. **Go to stored framing** moves the camera to its saved position.
+Choose a camera and drag the pan/tilt pad or the zoom and focus sliders. Dragging outside the
+control keeps the camera moving. Release the mouse button to stop.
+
+With the keyboard, Tab to a control and hold an arrow key to move at full speed. Release the
+key or move focus away to stop. Selecting another camera stops the previous one.
+**Go to stored framing** moves the camera to its saved position.
 
 Moving a control selects that part for capture. To capture a camera already in position, check
 **Include** and choose the parts. A check mark in the list shows which cameras will contribute.

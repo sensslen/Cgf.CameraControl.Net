@@ -24,7 +24,7 @@
     "setup": "Setup",
     "controls": "Controls",
     "pressKey": "Press a key",
-    "noCameras": "Add a VISCA camera to capture a new position.",
+    "noCameras": "Add a VISCA camera or fix the camera settings. Each camera needs a unique instance number.",
     "unsaved": "Unsaved changes",
     "banner": "Controls paused. Framing moves live cameras.",
     "done": "Done",

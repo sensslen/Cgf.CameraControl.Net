@@ -24,7 +24,7 @@
     "setup": "设置",
     "controls": "控制",
     "pressKey": "按下按键",
-    "noCameras": "添加 VISCA 摄像机以捕获新位置。",
+    "noCameras": "请添加 VISCA 摄像机或修正摄像机设置。每台摄像机的实例编号必须唯一。",
     "unsaved": "有未保存的更改",
     "banner": "控制已暂停。取景时会移动实际摄像机。",
     "done": "完成",

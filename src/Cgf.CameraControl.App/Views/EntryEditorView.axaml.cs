@@ -67,6 +67,7 @@ public partial class EntryEditorView : UserControl
         {
             NumberField { Key: "videoMixer" } or TextField { Label: "edit.sceneName" } => true,
             KeyRow => button.FindAncestorOfType<ItemsControl>()?.DataContext is KeyboardFunctionsField,
+            MapRow => button.FindAncestorOfType<ItemsControl>()?.DataContext is MapField { Key: "cameraMap" },
             _ => false,
         };
     }

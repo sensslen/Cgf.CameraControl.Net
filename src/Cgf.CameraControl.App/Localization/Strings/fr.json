@@ -24,7 +24,7 @@
     "setup": "Réglages",
     "controls": "Commandes",
     "pressKey": "Appuyez sur une touche",
-    "noCameras": "Ajoutez une caméra VISCA pour enregistrer une position.",
+    "noCameras": "Ajoutez une caméra VISCA ou corrigez les réglages des caméras. Chaque caméra doit avoir un numéro d'instance unique.",
     "unsaved": "Modifications non enregistrées",
     "banner": "Commandes en pause. Le cadrage déplace les caméras en direct.",
     "done": "Terminé",

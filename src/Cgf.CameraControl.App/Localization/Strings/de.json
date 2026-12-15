@@ -24,7 +24,7 @@
     "setup": "Einrichtung",
     "controls": "Steuerung",
     "pressKey": "Taste drücken",
-    "noCameras": "Füge eine VISCA-Kamera hinzu, um eine neue Position zu speichern.",
+    "noCameras": "Füge eine VISCA-Kamera hinzu oder korrigiere die Kameraeinstellungen. Jede Kamera braucht eine eigene Instanznummer.",
     "unsaved": "Ungespeicherte Änderungen",
     "banner": "Steuerung pausiert. Beim Einrichten einer Szene bewegen sich die Kameras live.",
     "done": "Fertig",
