@@ -299,6 +299,45 @@ public class EntryEditorViewTests
     public class SuggestionsAndMaps
     {
         [Fact]
+        public async Task OnlyCameraMappingsOfferTheCameraPicker()
+        {
+            var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EntryEditorViewTests).Assembly);
+            await session.Dispatch(() =>
+            {
+                var entry = new NewEntry(new Localizer(), EntryKind.Interface, 1).Entry;
+                var cameras = Assert.IsType<MapField>(entry.CameraMap);
+                cameras.AddInput(10);
+                cameras.AddInput(20);
+                var bindings = Assert.Single(entry.Fields.OfType<GamepadBindingsField>());
+                bindings.ConnectionType.Value = "directional";
+                bindings.SelectedControl = GamepadEditableControl.DPadUp;
+                var directions = Assert.IsType<MapField>(Assert.Single(bindings.SelectionFields));
+                directions.AddRowCommand.Execute(null);
+                var target = Assert.Single(directions.Rows);
+                var editor = new EntryEditorView { DataContext = entry };
+                var window = new Window { Width = 700, Height = 1800, Content = editor };
+                window.Show();
+                try
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    var pickers = editor.GetVisualDescendants().OfType<Button>()
+                        .Where(button => button.Classes.Contains("pick") && button.IsEffectivelyVisible)
+                        .Select(button => button.DataContext).OfType<MapRow>();
+                    Assert.Equal(cameras.Rows, pickers);
+
+                    var input = Assert.Single(editor.GetVisualDescendants().OfType<TextBox>(),
+                        box => box.DataContext == target && Grid.GetColumn(box) == 2);
+                    input.Text = "2";
+                    Assert.Equal("2", target.Value);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }, TestContext.Current.CancellationToken);
+        }
+
+        [Fact]
         public async Task PickerAcceptsUnlistedSerialAndMapButtonsStillEditRows()
         {
             var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EntryEditorViewTests).Assembly);

@@ -3,6 +3,7 @@ using System.Globalization;
 using Cgf.CameraControl.App.Localization;
 using Cgf.CameraControl.App.ViewModels;
 using Cgf.CameraControl.Core.Configuration;
+using Cgf.CameraControl.Core.Scenes;
 using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared;
 using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared.ConnectionChange;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -57,6 +58,23 @@ public sealed partial class FunctionsField : Field
         }
 
         Validate();
+    }
+
+    public void AddRecall(CameraScene scene)
+    {
+        if (Rows.Any(row => row.Function is SceneSpecialFunctionConfiguration recall && CameraScene.SameName(recall.Name, scene.Name)))
+        {
+            return;
+        }
+
+        var name = scene.Name;
+        for (var suffix = 2; Rows.Any(row => row.Name == name || row.CommittedName == name); suffix++)
+        {
+            name = $"{scene.Name} {suffix}";
+        }
+
+        Add(name, new SceneSpecialFunctionConfiguration { Name = scene.Name });
+        Save();
     }
 
     [RelayCommand]

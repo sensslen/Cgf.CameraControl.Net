@@ -57,22 +57,28 @@ See the [configuration reference](docs/Configuration/README.md) for fields and v
 
 ### Editing the configuration
 
-Open **File → Edit configuration**. The editor also opens on startup without a configuration.
+Choose **Edit configuration**. Without a configuration, the app opens **Desk overview**.
+Use **Import** there to open a JSON file before making changes.
 
-![Camera editor with compact pan and tilt speed trim](docs/images/edit-mode.png)
+![Desk overview with mixer inputs, cameras and scenes](docs/images/edit-mode.png)
 
-Cameras and mixers disconnect during editing.
+1. Select a **+ Add** tile for a camera, mixer or interface. Choose its type and fill in
+   the settings. The sidebar shows device addresses and validation errors.
+2. Under **Signal routing**, choose **+ Input** on an interface and pick a camera. The editor
+   assigns the first free input starting at 1. Select the interface to change the input or mixer.
+3. Use **Controls** for [gamepad and keyboard bindings](docs/Configuration/Interfaces.md) and
+   **Functions** for named actions. [Scenes](docs/Scenes.md) store camera positions in the same draft.
+4. Select **Issues** to see what blocks saving. Select a message to edit the affected device.
+   **Save** writes the file and starts the desk. **Done** offers to save or discard pending changes.
 
-| Action | Behavior |
-| --- | --- |
-| Add | choose a type, then its fields; cancel creates no entry |
-| Delete camera | show references and remove the camera from their maps |
-| Delete mixer | show references; affected interfaces need another mixer |
-| Edit | title and validation summary stay above the scrolling form; errors appear under inputs |
-| Pan/tilt speed | linked slider and percentage box |
-| Controller serial | suggestions also accept unlisted controllers |
-| Done → Save | rewrite the file, leave out settings that were never set, discard JSON comments and load the saved file |
-| Done → Discard | reload the file from disk |
+Mixers and controller bindings stop during editing. Framing a scene connects the draft cameras
+and moves them live. Discarding changes reloads the file and leaves cameras where you moved them.
+
+![Camera address, tally and linked pan and tilt speed controls](docs/images/camera-editor.png)
+
+Deleting a camera removes its input mappings. Deleting a mixer leaves its interfaces needing a
+replacement. The confirmation lists affected interfaces. Controller serial suggestions also accept
+unlisted controllers. Saving omits unset options and removes JSON comments.
 
 Duplicate instances, missing required fields and undefined camera, mixer or function references
 block saving. Selecting a mixer input without a mapped camera is valid.
@@ -98,12 +104,7 @@ and [camera compatibility](docs/CameraCompatibility.md) for hardware verificatio
 
 ### Scenes
 
-**Scenes → New scene…** and **Scenes → Edit scene…** open a wizard that frames VISCA cameras and
-stores their pan/tilt, zoom and focus under a name. A `scene` function recalls it.
-
-![Scene wizard frame step](docs/images/scene-frame.png)
-
-See [scenes](docs/Scenes.md) for supported cameras, the wizard and recall behavior.
+See [scenes](docs/Scenes.md) to capture VISCA presets and bind them to a controller.
 
 ### Controller bindings
 

@@ -1,10 +1,12 @@
 ﻿using System.Collections.ObjectModel;
 using System.Globalization;
+using Cgf.CameraControl.App.Configuration;
 using Cgf.CameraControl.App.Editing;
 using Cgf.CameraControl.App.Hosting;
 using Cgf.CameraControl.App.Localization;
 using Cgf.CameraControl.App.Scenes;
 using Cgf.CameraControl.Core.CameraConnection;
+using Cgf.CameraControl.Core.Configuration;
 using Cgf.CameraControl.Core.Hmi;
 using Cgf.CameraControl.Core.Scenes;
 using Cgf.CameraControl.Input.Sdl.Hmi.Gamepad.Shared;
@@ -16,6 +18,8 @@ namespace Cgf.CameraControl.App.ViewModels;
 public sealed partial class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly AppHost _host;
+    private IReadOnlyList<CameraConfiguration>? _framingCameras;
+    private string? _draftPath;
 
     public MainViewModel(ILocalizer strings, AppHost host)
     {
@@ -51,11 +55,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     /// keeps a configuration naming something it does not define from reaching the disk.
     public Func<bool, IReadOnlyList<string>, Task<SaveChoice>>? AskToSave { get; set; }
 
-    /// Shows the scene wizard as a dialog, returning once it is closed.
-    public Func<SceneWizardViewModel, Task>? ShowSceneWizard { get; set; }
+    public Func<string, IReadOnlyList<string>, Task<bool>>? AskToDeleteScene { get; set; }
 
-    /// The scene wizard while it is open. A dialog blocks the window, but not the macOS menu bar, so
-    /// the menus read this too.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSceneWizardOpen), nameof(CanUseFileMenu), nameof(CanUseSceneMenu),
         nameof(CanEditScenes), nameof(CanToggleEditing))]
@@ -65,10 +66,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     /// Asked before an entry is deleted, carrying whatever still names it.
     public Func<EntryDraft, IReadOnlyList<string>, Task<bool>>? AskToDelete { get; set; }
-
-    /// The add wizard. Returns the finished entry, or nothing when it is cancelled, so an abandoned
-    /// add leaves the configuration exactly as it was.
-    public Func<NewEntry, Task<EntryDraft?>>? AskToAdd { get; set; }
 
     public ILocalizer Strings { get; }
 
@@ -118,11 +115,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public bool CanToggleEditing => !IsBusy && !IsSceneWizardOpen;
 
-    /// Scenes are written into the loaded file, so there has to be one, and they are framed with live
-    /// cameras, which edit mode has taken down.
-    public bool CanUseSceneMenu => CanUseFileMenu && _host.ConfigPath is not null;
+    public bool CanUseSceneMenu => CanToggleEditing && (IsEditing || _host.ConfigPath is not null);
 
-    public bool CanEditScenes => CanUseSceneMenu && _host.Core.Scenes.Scenes.Count != 0;
+    public bool CanEditScenes => CanUseSceneMenu && (Draft?.Scenes.Count ?? _host.Configuration.Scenes.Count) != 0;
 
     /// One selection across three lists, because one editor fills the area they all point at.
     [ObservableProperty]
@@ -152,10 +147,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             var configuration = _host.Configuration;
             Clear();
             await _host.UnloadAsync(CancellationToken.None).ConfigureAwait(true);
+            _draftPath = _host.ConfigPath;
             Draft = ConfigDraft.From(Strings, configuration, ConnectedPads());
             OnPropertyChanged(nameof(IsEditing));
             NotifyMenus();
-            SelectedInterfaceEntry = Draft.Interfaces.FirstOrDefault();
         }
         finally
         {
@@ -199,89 +194,75 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private Task NewSceneAsync() => ShowSceneWizardAsync(editing: false);
+    private Task NewSceneAsync() => OpenSceneAsync(null);
 
     [RelayCommand]
-    private Task EditSceneAsync() => ShowSceneWizardAsync(editing: true);
-
-    private async Task ShowSceneWizardAsync(bool editing)
+    private async Task EditSceneAsync(CameraScene? scene)
     {
-        if (!CanUseSceneMenu || (editing && !CanEditScenes) || ShowSceneWizard is not { } show)
+        if (scene is null)
+        {
+            await BeginEditingAsync().ConfigureAwait(true);
+            Overview();
+            return;
+        }
+
+        await OpenSceneAsync(scene).ConfigureAwait(true);
+    }
+
+    private async Task OpenSceneAsync(CameraScene? scene)
+    {
+        if (!CanUseSceneMenu)
         {
             return;
         }
 
-        var renamed = false;
-        var wizard = new SceneWizardViewModel(Strings, editing, _host.Configuration.Scenes, _host.Core.CameraFactory.Instances)
+        await BeginEditingAsync().ConfigureAwait(true);
+        if (Draft is not { } draft)
         {
-            Commit = outcome =>
-            {
-                var written = WriteScene(outcome, out var repointed);
-                renamed |= written && repointed;
-                return Task.FromResult(written);
-            },
-        };
-        SceneWizard = wizard;
+            return;
+        }
+
+        IsBusy = true;
         try
         {
+            var cameras = RootConfig.Empty with
+            {
+                Cams = [.. draft.Cameras.Where(camera => camera.Problem is null).Select(camera => camera.ToEntry())],
+            };
+            if (_framingCameras is null || !_framingCameras.SequenceEqual(cameras.Cams))
+            {
+                await _host.UnloadAsync(CancellationToken.None).ConfigureAwait(true);
+                var issues = await _host.Core.BootstrapAsync(cameras, CancellationToken.None).ConfigureAwait(true);
+                _framingCameras = issues.Count == 0 ? cameras.Cams : null;
+                foreach (var issue in issues)
+                {
+                    _host.Logger.Error("Scenes", issue.ToString());
+                }
+            }
+
+            using var wizard = new SceneWizardViewModel(Strings, scene is not null, draft.Scenes, _host.Core.CameraFactory.Instances)
+            {
+                SelectedScene = scene,
+                ConfirmDelete = name => AskToDeleteScene?.Invoke(name, SceneReferences.To(draft.ToConfig(), name))
+                    ?? Task.FromResult(false),
+            };
+            SceneWizard = wizard;
             _ = wizard.ProbeAsync();
-            await show(wizard).ConfigureAwait(true);
+            if (await wizard.Completion.ConfigureAwait(true) is { } outcome)
+            {
+                draft.ApplyScene(outcome);
+            }
         }
         finally
         {
             SceneWizard = null;
-            wizard.Dispose();
-        }
-
-        // The interfaces were built with the old name, so they recall the new one only once the file
-        // is loaded again. That waits for the wizard to close, because loading replaces the cameras
-        // it was driving.
-        if (renamed && _host.ConfigPath is { } path)
-        {
-            await LoadAsync(path).ConfigureAwait(true);
+            IsBusy = false;
         }
     }
 
-    /// The names of the functions that recall a scene, for the delete confirmation to list.
-    public IReadOnlyList<string> SceneReferencesTo(string scene) => SceneReferences.To(_host.Configuration, scene);
-
-    /// A saved scene takes the place of the one it was edited from, and a rename re-points the
-    /// functions that recalled the old name. False when the file could not be written, which leaves
-    /// the running desk and the wizard as they were.
-    private bool WriteScene(SceneWizardOutcome outcome, out bool repointed)
-    {
-        var config = _host.Configuration;
-        var scenes = config.Scenes.ToList();
-        var index = outcome.Replaced is { } replaced
-            ? scenes.FindIndex(scene => CameraScene.SameName(scene.Name, replaced))
-            : -1;
-        if (index >= 0)
-        {
-            scenes.RemoveAt(index);
-        }
-
-        var changed = 0;
-        if (outcome.Saved is { } saved)
-        {
-            scenes.Insert(index >= 0 ? index : scenes.Count, saved);
-            if (outcome.Replaced is { } from && !CameraScene.SameName(from, saved.Name))
-            {
-                (config, changed) = SceneReferences.Rename(config, from, saved.Name);
-            }
-        }
-
-        repointed = changed != 0;
-        if (!_host.SaveScenes(config with { Scenes = scenes }))
-        {
-            return false;
-        }
-
-        _host.Logger.Log("Scenes", outcome.Deleted
-            ? $"deleted scene {outcome.Replaced}"
-            : $"saved scene {outcome.Saved?.Name}");
-        NotifyMenus();
-        return true;
-    }
+    [RelayCommand]
+    private Task SaveChangesAsync() =>
+        CanToggleEditing && Draft is { CanSave: true, IsDirty: true } draft ? SaveAsync(draft) : Task.CompletedTask;
 
     partial void OnSelectedCameraChanged(EntryDraft? value) => Choose(value, EntryKind.Camera);
 
@@ -355,13 +336,18 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             }
         }
 
-        await FinishEditingAsync(_host.ConfigPath).ConfigureAwait(true);
+        await FinishEditingAsync(_draftPath).ConfigureAwait(true);
     }
 
     /// Whether the window may close. Closing in edit mode is leaving it, so unsaved edits are offered
     /// for saving the same way, and a save that does not land keeps the window open.
     public async Task<bool> CanCloseAsync()
     {
+        if (IsBusy)
+        {
+            return false;
+        }
+
         if (Draft is not { IsDirty: true } draft)
         {
             return true;
@@ -390,9 +376,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         }
     }
 
+    [ObservableProperty]
+    public partial bool SaveFailed { get; private set; }
+
     private async Task<string?> WriteAsync(ConfigDraft draft)
     {
-        var path = _host.ConfigPath;
+        SaveFailed = false;
+        var path = _draftPath;
         if (path is null)
         {
             if (PickSaveFile is not { } pick || await pick().ConfigureAwait(true) is not { } chosen)
@@ -403,11 +393,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             path = chosen;
         }
 
-        return _host.Save(draft.ToConfig(), path) ? path : null;
+        SaveFailed = !_host.Save(draft.ToConfig(), path);
+        return SaveFailed ? null : path;
     }
 
     private async Task FinishEditingAsync(string? path)
     {
+        SaveFailed = false;
+        ImportIssue = null;
+        _draftPath = null;
         Draft = null;
         SelectedCamera = null;
         SelectedMixer = null;
@@ -416,6 +410,17 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsEditing));
         NotifyMenus();
 
+        _framingCameras = null;
+        IsBusy = true;
+        try
+        {
+            await _host.UnloadAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
         if (path is not null)
         {
             await LoadAsync(path).ConfigureAwait(true);
@@ -423,25 +428,18 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private Task AddCameraAsync() => AddAsync(EntryKind.Camera);
-
-    [RelayCommand]
-    private Task AddMixerAsync() => AddAsync(EntryKind.Mixer);
-
-    [RelayCommand]
-    private Task AddInterfaceAsync() => AddAsync(EntryKind.Interface);
-
-    private async Task AddAsync(EntryKind kind)
+    private void Overview()
     {
-        if (Draft is not { } draft || AskToAdd is not { } ask)
-        {
-            return;
-        }
+        SelectedCamera = null;
+        SelectedMixer = null;
+        SelectedInterfaceEntry = null;
+    }
 
-        if (await ask(new NewEntry(Strings, kind, draft.NextInstance(kind), draft.Pads)).ConfigureAwait(true) is { } added)
+    public void AddEntry(EntryKind kind, string type)
+    {
+        if (Draft is { } draft && CanToggleEditing)
         {
-            draft.Insert(added);
-            Select(added);
+            Select(draft.Add(kind, type));
         }
     }
 
@@ -465,6 +463,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         [.. _host.Gamepads.Present.Select(pad => pad.Info.Serial).OfType<string>()
             .Concat(_host.HidGamepads.SerialNumbers).Distinct(StringComparer.Ordinal)];
 
+    [RelayCommand]
     private void Select(EntryDraft entry)
     {
         switch (entry.Kind)
@@ -492,7 +491,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     {
         OnPropertyChanged(nameof(AboutLabel));
 
-        if (_host.ConfigPath is null)
+        if (_host.ConfigPath is null && _draftPath is null)
         {
             ConfigPath = Strings.Text("config.none");
         }
@@ -500,6 +499,33 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         foreach (var language in Languages)
         {
             language.IsActive = Strings.Active == language.Language;
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? ImportIssue { get; private set; }
+
+    [RelayCommand]
+    private async Task ImportDraftAsync()
+    {
+        if (!CanToggleEditing || Draft is not { IsDirty: false } || PickFile is not { } pick
+            || await pick().ConfigureAwait(true) is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            var config = ConfigLoader.LoadFile(path, out var issues);
+            Overview();
+            Draft = ConfigDraft.From(Strings, config, ConnectedPads());
+            ConfigPath = _draftPath = path;
+            ImportIssue = issues.FirstOrDefault();
+            NotifyMenus();
+        }
+        catch (Exception ex) when (ex is ConfigFormatException or IOException or UnauthorizedAccessException)
+        {
+            ImportIssue = ex.Message;
         }
     }
 
