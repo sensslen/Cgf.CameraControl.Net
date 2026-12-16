@@ -302,11 +302,21 @@ jobs:
     env:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
+      - name: Resolve the winget fork owner
+        if: ${{ env.WINGET_TOKEN != '' }}
+        id: owner
+        env:
+          GH_TOKEN: ${{ env.WINGET_TOKEN }}
+        run: |
+          login=$(gh api user --jq .login)
+          echo "login=$login" >> "$GITHUB_OUTPUT"
+
       - name: Submit to winget
         if: ${{ env.WINGET_TOKEN != '' }}
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: Sensslen.CameraControl
+          fork-user: ${{ steps.owner.outputs.login }}
           release-tag: v${{ needs.version.outputs.full }}
           installers-regex: '-setup\.exe$'
           token: ${{ env.WINGET_TOKEN }}
