@@ -291,43 +291,35 @@ jobs:
   # the application itself has no update mechanism. winget understands NSIS natively as the
   # "nullsoft" installer type, including its silent switches.
   #
-  # wingetcreate updates an existing package, so the first version has to be submitted once by hand
-  # with `wingetcreate new`. Prereleases are not submitted.
+  # The action updates an existing package, so the first version has to be submitted once by hand.
+  # It opens the pull request from the token owner's fork of winget-pkgs and syncs that fork first.
+  # A release created with GITHUB_TOKEN starts no other workflow, so this runs as a job here rather
+  # than on the release event. Prereleases are not submitted.
   winget:
     needs: [version, release]
     if: ${{ needs.version.outputs.prerelease == '' }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     env:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
-      # wingetcreate submits from the token owner's fork of winget-pkgs and gives up when that fork
-      # has fallen too far behind upstream to sync, which a fork touched once per release always
-      # does. A fork that does not exist yet is left for wingetcreate to create.
-      - name: Sync the winget-pkgs fork
+      - name: Resolve the winget fork owner
         if: ${{ env.WINGET_TOKEN != '' }}
-        shell: pwsh
+        id: owner
         env:
           GH_TOKEN: ${{ env.WINGET_TOKEN }}
         run: |
-          $owner = gh api user --jq .login
-          gh api "repos/$owner/winget-pkgs" --silent 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            echo "no winget-pkgs fork under $owner yet"
-            exit 0
-          }
-          gh api -X POST "repos/$owner/winget-pkgs/merge-upstream" -f branch=master --jq .message
+          login=$(gh api user --jq .login)
+          echo "login=$login" >> "$GITHUB_OUTPUT"
 
       - name: Submit to winget
         if: ${{ env.WINGET_TOKEN != '' }}
-        shell: pwsh
-        run: |
-          $version = "${{ needs.version.outputs.full }}"
-          $base = "https://github.com/${{ github.repository }}/releases/download/v$version"
-          winget install --id Microsoft.WingetCreate --exact --source winget `
-            --accept-package-agreements --accept-source-agreements
-          wingetcreate update Sensslen.CameraControl --version $version --submit --token $env:WINGET_TOKEN `
-            --urls "$base/CameraControl-$version-win-x64-setup.exe|x64" `
-                   "$base/CameraControl-$version-win-arm64-setup.exe|arm64"
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: Sensslen.CameraControl
+          fork-user: ${{ steps.owner.outputs.login }}
+          release-tag: v${{ needs.version.outputs.full }}
+          installers-regex: '-setup\.exe$'
+          token: ${{ env.WINGET_TOKEN }}
 
       - name: Note the skipped submission
         if: ${{ env.WINGET_TOKEN == '' }}
